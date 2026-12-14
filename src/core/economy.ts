@@ -1,4 +1,5 @@
 import { species, type Species } from '../data/species';
+import { isGiant } from '../data/big-catches';
 import { BOSSES } from '../data/bosses';
 import { text } from '../data/game-text';
 import {
@@ -44,7 +45,7 @@ export const hasResearch = (state: GameState, id: ResearchId) => Boolean(state.r
 export const tierName = (tier: number) => TIER_LABELS[tier - 1] ?? String(tier);
 
 export function mealBuff(meal: RecipeId | null | undefined): DishBuff {
-  return meal ? RECIPES[meal]?.buff ?? {} : {};
+  return meal ? (RECIPES[meal]?.buff ?? {}) : {};
 }
 
 export function licenseRequirements(state: GameState, license: DiveLicense) {
@@ -96,7 +97,8 @@ export function stats(state: GameState): PlayerStats {
     maxHealth: 100,
     maxStamina: 100 + (buff.stamina ?? 0),
     capacity: BAG_CAPACITY[bag] ?? BAG_CAPACITY[0],
-    haulWeight: state.expedition?.haul.reduce((sum, fish) => sum + fish.weight, 0) ?? 0,
+    haulWeight:
+      state.expedition?.haul.reduce((sum, fish) => sum + (isGiant(fish) ? 0 : fish.weight), 0) ?? 0,
     maxDepth,
     deepUnlocked: maxDepth >= DEEP_DEPTH,
     harpoonRange: HARPOON_RANGE[harpoon] ?? HARPOON_RANGE[0],
@@ -122,6 +124,7 @@ function matchingFish(requirements: MatchRequirements, inventory: CatchRecord[])
   const matches = inventory
     .filter(
       (fish) =>
+        !isGiant(fish) &&
         (!requirements.biome || fish.biome === requirements.biome) &&
         (!requirements.method || fish.method === requirements.method) &&
         fish.weight >= (requirements.minWeight ?? 0) &&
@@ -130,13 +133,13 @@ function matchingFish(requirements: MatchRequirements, inventory: CatchRecord[])
     .sort((a, b) => {
       const reserveRod = requirements.id === 'first-crate' ? 1 : 0;
       return (
-        (Number(a.method === 'rod') - Number(b.method === 'rod')) * reserveRod ||
-        a.value - b.value
+        (Number(a.method === 'rod') - Number(b.method === 'rod')) * reserveRod || a.value - b.value
       );
     });
   return requirements.distinctSpecies
     ? matches.filter(
-        (fish, index, list) => list.findIndex((other) => other.speciesId === fish.speciesId) === index,
+        (fish, index, list) =>
+          list.findIndex((other) => other.speciesId === fish.speciesId) === index,
       )
     : matches;
 }
@@ -153,7 +156,10 @@ export function orderUnlocked(state: GameState, order: OrderDefinition): boolean
   return !order.requires || Boolean(state.orders[order.requires]?.completed);
 }
 
-export function orderBlocking(state: GameState, order: OrderDefinition): OrderDefinition | undefined {
+export function orderBlocking(
+  state: GameState,
+  order: OrderDefinition,
+): OrderDefinition | undefined {
   return order.requires
     ? ORDERS.find((entry) => entry.id === order.requires && !state.orders[entry.id]?.completed)
     : undefined;
@@ -173,9 +179,7 @@ export function orderReason(state: GameState, id: string): string | undefined {
 }
 
 export function activeOrder(state: GameState): OrderDefinition | undefined {
-  return ORDERS.find(
-    (order) => !state.orders[order.id]?.completed && orderUnlocked(state, order),
-  );
+  return ORDERS.find((order) => !state.orders[order.id]?.completed && orderUnlocked(state, order));
 }
 
 export function upgradeReason(state: GameState, id: EquipmentId): string | undefined {
@@ -195,8 +199,7 @@ export function upgradeReason(state: GameState, id: EquipmentId): string | undef
       levelAt(state.xp) < 8)
   )
     return text.tierVRequirements;
-  if (state.coins < (EQUIPMENT[id].costs[tier - 1] ?? Infinity))
-    return text.insufficientCoins;
+  if (state.coins < (EQUIPMENT[id].costs[tier - 1] ?? Infinity)) return text.insufficientCoins;
 }
 
 export function facilityMaxLevel(id: FacilityId): number {

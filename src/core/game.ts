@@ -1,3 +1,4 @@
+import { giantOf, isGiant, guideText, opportunity, type Specimen } from '../data/big-catches';
 import { BOSSES } from '../data/bosses';
 import { makeBosses, updateBosses } from './boss';
 import {
@@ -21,6 +22,7 @@ import {
   saleValue,
   satisfyingFish,
   stats,
+  tierName,
   upgradeReason,
 } from './economy';
 import { avoidReef, blocksSight, terrain } from './terrain';
@@ -208,10 +210,15 @@ export class Game {
     const expedition = this.state.expedition;
     if (!expedition || this.state.scene !== 'boat') return fail(text.diveRequiresBoat);
     const attributes = this.stats();
-    if (expedition.predators.length === 0) {
+    if (expedition.predators.length === 0 && !expedition.haul.some(isGiant)) {
       expedition.fish = createFish(this.state, expedition, attributes.maxDepth);
       expedition.predators = makePredators(attributes.maxDepth);
-      expedition.bosses = makeBosses(attributes.maxDepth, this.state.bosses);
+      // A final net opens a second encounter for previously defeated, uncollected bosses.
+      expedition.bosses = makeBosses(attributes.maxDepth).filter(
+        ({ bossId }) =>
+          !this.state.bosses[bossId]?.defeated ||
+          (this.state.equipment.net === 5 && !this.state.catalog[bossId]),
+      );
       for (const fish of species) {
         if (
           fish.rarity >= 2 &&
@@ -282,13 +289,11 @@ export class Game {
     const harpoon = player.weapon === 'harpoon';
     const maxRange = harpoon ? attributes.harpoonRange : attributes.netRange;
     const aim = direction(player.yaw, player.pitch);
-    const candidates: (FishEntity | PredatorEntity | BossEntity)[] = harpoon
-      ? [
-          ...expedition.fish,
-          ...expedition.predators,
-          ...expedition.bosses.filter((boss) => boss.phase !== 'defeated'),
-        ]
-      : expedition.fish;
+    const candidates = [
+      ...expedition.fish,
+      ...expedition.predators,
+      ...expedition.bosses.filter((boss) => boss.phase !== 'defeated'),
+    ];
     let best: FishEntity | PredatorEntity | BossEntity | null = null;
     let bestScore = Infinity;
     for (const candidate of candidates) {
@@ -299,12 +304,29 @@ export class Game {
       const alignment = gap < 0.35 ? 1 : dot(aim, scale(delta, 1 / gap));
       if (gap > maxRange || alignment < (harpoon ? 0.82 : 0.69)) continue;
       if (terrain.some((r) => blocksSight(player.position, candidate.position, r, -0.18))) continue;
-      const score = (1 - alignment) * 5 + (gap / maxRange) * 0.65;
+      const window = !harpoon && !('speciesId' in candidate) ? this.giantHint(candidate) : null;
+      // A locked animal must never intercept a catchable school.
+      const score =
+        (1 - alignment) * 5 +
+        (gap / maxRange) * 0.65 +
+        (window ? (window === guideText.ready ? -0.6 : 3) : 0);
       if (score >= bestScore) continue;
       bestScore = score;
       best = candidate;
     }
     return best;
+  }
+
+  giantHint(animal: PredatorEntity | BossEntity): string {
+    const entry = giantOf(animal);
+    const exp = this.state.expedition;
+    if (this.state.equipment.net < entry.tier)
+      return 'Requer Rede ' + tierName(entry.tier) + ' na Oficina';
+    if (exp?.haul.some(isGiant)) return guideText.occupied;
+    const distracted =
+      !!exp?.distraction && distance(exp.distraction.position, animal.position) < 4;
+    if (opportunity(animal, distracted)) return guideText.ready;
+    return 'kind' in animal ? guideText.retreat : guideText.recover;
   }
 
   fire(): ActionResult {
@@ -315,6 +337,10 @@ export class Game {
     if (player.stamina < 8) return fail(text.restNeeded);
     const target = this.target();
     const weapon = player.weapon;
+    if (weapon === 'net' && target && !('speciesId' in target)) {
+      const hint = this.giantHint(target);
+      if (hint !== guideText.ready) return fail(hint);
+    }
     player.stamina -= weapon === 'harpoon' ? 8 : 6;
     player.cooldown = weapon === 'harpoon' ? 1.03 : 1.65;
     const end =
@@ -328,6 +354,14 @@ export class Game {
       );
     this.emit({ type: 'shot', position: player.position, target: end, weapon });
     if (!target) return this.report('miss', weapon === 'net' ? text.netMiss : text.harpoonMiss);
+    if (weapon === 'net' && !('speciesId' in target)) {
+      const entry = giantOf(target);
+      this.capture(entry, 'net', -target.position.y, target.position, target.id, true);
+      if ('bossId' in target) this.finishBoss(target);
+      else expedition.predators = expedition.predators.filter((a) => a.id !== target.id);
+      this.save();
+      return ok(text.captureRegistered);
+    }
     if ('bossId' in target) return this.hitBoss(target);
     if ('kind' in target) {
       repel(target, player.position);
@@ -379,16 +413,26 @@ export class Game {
         boss: boss.bossId,
       });
     }
+    const result = this.finishBoss(boss);
+    this.save();
+    return result;
+  }
+
+  private finishBoss(boss: BossEntity) {
+    const expedition = this.state.expedition!;
+    const definition = BOSSES[boss.bossId];
+    boss.health = 0;
     boss.phase = 'defeated';
     boss.timer = 0;
     boss.velocity = vector();
     const record = (this.state.bosses[boss.bossId] ??= { defeated: 0, bestTime: null });
+    if (record.defeated > 0)
+      return this.report('notice', definition.name + ' · reencontro concluído');
     record.defeated += 1;
     const elapsed = Math.round(expedition.clock * 10) / 10;
     record.bestTime = record.bestTime === null ? elapsed : Math.min(record.bestTime, elapsed);
     this.state.coins += definition.reward.coins;
     this.state.xp += definition.reward.xp;
-    this.save();
     return this.report(
       'boss',
       text.bossDefeated(definition.name, definition.reward.coins, definition.reward.xp),
@@ -546,11 +590,12 @@ export class Game {
   }
 
   private capture(
-    data: Species,
+    data: Specimen,
     method: CatchMethod,
     depth: number,
     position?: FishEntity['position'],
     salt = 0,
+    transport = false,
   ): CatchRecord | null {
     const expedition = this.state.expedition;
     if (!expedition) return null;
@@ -559,7 +604,7 @@ export class Game {
     const weight =
       Math.round((data.weight[0] + (data.weight[1] - data.weight[0]) * scaleFactor) * 100) / 100;
     const attributes = this.stats();
-    if (attributes.haulWeight + weight > attributes.capacity) {
+    if (!transport && attributes.haulWeight + weight > attributes.capacity) {
       this.report('notice', text.diveFull);
       return null;
     }
@@ -596,8 +641,9 @@ export class Game {
   private rescue(outOfAir: boolean) {
     const expedition = this.state.expedition;
     if (!expedition) return;
-    const lost = Math.ceil(expedition.haul.length * 0.38);
-    expedition.haul.splice(expedition.haul.length - lost, lost);
+    const loose = expedition.haul.filter((f) => !isGiant(f));
+    const lost = Math.ceil(loose.length * 0.38);
+    expedition.haul = loose.slice(0, loose.length - lost).concat(expedition.haul.filter(isGiant));
     this.report('rescue', text.rescue(outOfAir, lost), { amount: lost });
     this.finishExpedition();
     this.changeScene('hub', text.rescued);
@@ -784,10 +830,7 @@ export class Game {
     if (this.state.aquariumCare >= AQUARIUM_CARE_LIMIT) return fail(text.aquariumCareFull);
     if (this.state.coins < AQUARIUM_FEED_COST) return fail(text.insufficientCoins);
     this.state.coins -= AQUARIUM_FEED_COST;
-    const granted = Math.min(
-      AQUARIUM_FEED_TRIPS,
-      AQUARIUM_CARE_LIMIT - this.state.aquariumCare,
-    );
+    const granted = Math.min(AQUARIUM_FEED_TRIPS, AQUARIUM_CARE_LIMIT - this.state.aquariumCare);
     this.state.aquariumCare += granted;
     this.save();
     return this.report('notice', text.aquariumFed(granted));

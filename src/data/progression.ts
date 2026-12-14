@@ -83,8 +83,11 @@ export const EQUIPMENT: Record<EquipmentId, EquipmentDefinition> = {
   },
   net: {
     name: 'Rede',
-    description: 'Captura até três peixes da mesma espécie por lançamento e alcança presas maiores.',
-    tiers: NET_RANGE.map(meters) as unknown as EquipmentDefinition['tiers'],
+    description:
+      'Reúne até três peixes do cardume. A partir do nível II, transporta um gigante por viagem.',
+    tiers: NET_RANGE.map(
+      (range, i) => meters(range) + ['', ' · Moreia', ' · Barracuda', ' · Tubarão', ' · Chefes'][i],
+    ) as unknown as EquipmentDefinition['tiers'],
     costs: [69, 145, 280, 540],
   },
   lamp: {
@@ -211,12 +214,7 @@ export interface RecipeDefinition {
   buff: DishBuff;
 }
 
-export const RECIPE_ORDER: readonly RecipeId[] = [
-  'caldeirada',
-  'moqueca',
-  'risoto',
-  'banquete',
-];
+export const RECIPE_ORDER: readonly RecipeId[] = ['caldeirada', 'moqueca', 'risoto', 'banquete'];
 
 export const RECIPES: Record<RecipeId, RecipeDefinition> = {
   caldeirada: {
