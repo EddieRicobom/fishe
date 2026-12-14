@@ -130,5 +130,10 @@ test('cozinha, serve, pesquisa, alimenta o aquário e revisa as abas da estaçã
   await expect(page.locator('[data-id="tank"]')).toContainText('Melhorar');
   await expect(page.locator('.hub-content')).toContainText('Cozinha do Chef · nível 3/3');
   await shot('oficina-niveis');
+  await page.locator('[data-action="giants"]').click();
+  await expect(page.locator('.giant-file')).toHaveCount(6);
+  await shot('guia-gigantes');
+  await page.locator('[data-action="seeNet"]').click();
+  await expect(page.locator('[data-id="net"]')).toBeVisible();
   expect(errors).toEqual([]);
 });

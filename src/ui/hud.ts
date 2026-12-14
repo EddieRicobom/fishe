@@ -18,6 +18,7 @@ import { keyName } from '../core/controls';
 import type { Game } from '../core/game';
 import { SPECIES } from '../core/fish';
 import { distance, biomeAt, SEAFLOOR_DEPTH, SHELTERS } from '../core/world';
+import { giantOf, guideText, isGiant } from '../data/big-catches';
 import { BOSSES } from '../data/bosses';
 import { BAITS, WEATHER, BIOMES } from '../data/progression';
 import type { ControlAction, Settings } from '../core/types';
@@ -84,7 +85,10 @@ export function updateHud(game: Game, world: World) {
         .toString()
         .padStart(2, '0'),
   );
-  set('bag', `${exp.haul.length} · ${stats.haulWeight.toFixed(1)} / ${stats.capacity} kg`);
+  set(
+    'bag',
+    `${exp.haul.length} · ${stats.haulWeight.toFixed(1)} / ${stats.capacity} kg${exp.haul.some(isGiant) ? ' · Boia 1/1' : ''}`,
+  );
   if (!diving) {
     const rod = exp.rod;
     const [label, desc] = t.rod[rod.phase];
@@ -157,6 +161,7 @@ export function updateHud(game: Game, world: World) {
       distance(boss.position, p.position) < 28,
   );
   const aim = game.target();
+  let giantCue = '';
   const lock = el('lock');
   lock.hidden = true;
   if (aim) {
@@ -175,8 +180,18 @@ export function updateHud(game: Game, world: World) {
         : 'bossId' in aim
           ? BOSSES[aim.bossId].name
           : t.predators[aim.kind];
-    label.textContent =
-      aimName + ' · ' + distance(p.position, aim.position).toFixed(1) + ' m';
+    label.textContent = aimName + ' · ' + distance(p.position, aim.position).toFixed(1) + ' m';
+    if (!('speciesId' in aim)) {
+      const hint = game.giantHint(aim);
+      const equip = touchMode() ? 'Toque no equipamento' : `[${k('weapon')}] Trocar`;
+      giantCue =
+        p.weapon === 'net'
+          ? hint
+          : game.state.equipment.net >= giantOf(aim).tier
+            ? `${equip} para a rede`
+            : hint;
+    }
+    lock.classList.toggle('ready-giant', giantCue === guideText.ready);
     lock.classList.toggle('loading', p.cooldown > 0);
   }
   const mark = (id: string, pos?: typeof p.position) => {
@@ -226,16 +241,17 @@ export function updateHud(game: Game, world: World) {
   );
   set(
     'instruction',
-    p.concealed
-      ? t.hidden
-      : stats.maxDepth < SEAFLOOR_DEPTH && depth > stats.maxDepth - 0.8
-        ? t.limit
-        : exp.clock - Number((el('instruction').dataset.start ??= String(exp.clock))) < 7
-          ? touchMode()
-            ? 'Arraste para mirar · Toque no alvo para capturar'
-            : t.firstDive
-          : !touchMode() && depth <= 2.4
-            ? `[${k('interact')}] ` + t.surface
-            : '',
+    giantCue ||
+      (p.concealed
+        ? t.hidden
+        : stats.maxDepth < SEAFLOOR_DEPTH && depth > stats.maxDepth - 0.8
+          ? t.limit
+          : exp.clock - Number((el('instruction').dataset.start ??= String(exp.clock))) < 7
+            ? touchMode()
+              ? 'Arraste para mirar · Toque no alvo para capturar'
+              : t.firstDive
+            : !touchMode() && depth <= 2.4
+              ? `[${k('interact')}] ` + t.surface
+              : ''),
   );
 }

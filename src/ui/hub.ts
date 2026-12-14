@@ -25,6 +25,8 @@ import type {
   RecipeId,
   ResearchId,
 } from '../core/types';
+import { giants, catchName, guideText, isGiant } from '../data/big-catches';
+import './giants.css';
 import { BOSSES } from '../data/bosses';
 import { BIOME_ORDER } from '../core/world';
 import { species } from '../data/species';
@@ -107,9 +109,28 @@ export class Hub {
     this.onChange();
     if (this.game.state.scene === 'hub') this.render();
   }
+  private giantsGuide() {
+    const s = this.game.state;
+    const count = giants.filter((g) => s.catalog[g.id]).length;
+    return `<section class="giant-guide">
+      <header><strong>Gigantes do mar</strong><b>${count} / ${giants.length}</b></header>
+      <p>${guideText.instructions}</p>
+      <div class="giant-grid">${giants
+        .map((g, i) => {
+          const entry = s.catalog[g.id];
+          const unlocked = s.equipment.net >= g.tier;
+          return `<section class="giant-file ${entry ? 'logged' : ''}">
+        <div class="giant-art" style="background-position:${(i % 3) * 50}% ${i < 3 ? 0 : 100}%"></div>
+        <small>${entry ? 'Registrado' : unlocked ? 'Rede pronta' : 'Rede ' + tierName(g.tier)}</small>
+        <strong>${g.name}</strong><span>${g.habitat}</span>
+        ${entry ? `<b>${entry.maxLength} cm · ${entry.maxWeight.toLocaleString('pt-BR')} kg</b>` : ''}</section>`;
+        })
+        .join('')}</div>
+     ${btn('Ver rede na oficina', 'seeNet')}</section>`;
+  }
   private list() {
     const s = this.game.state;
-    const name = (id: string) => species.find((f) => f.id === id)?.name ?? '—';
+    const name = catchName;
     switch (this.tab) {
       case 'orders':
         return ORDERS.map((o) => {
@@ -162,15 +183,14 @@ export class Hub {
                     dimensions(f) + ' · ' + t.tool[f.method],
                     btn(t.sold + ' ' + cash(this.game.saleValue(f.id)), 'sell', f.id) +
                       btn(t.exhibit, 'exhibit', f.id),
-                    pt.levels[f.rarity],
+                    isGiant(f) ? 'Gigante · Transporte especial' : pt.levels[f.rarity],
                   ),
                 )
                 .join('');
       case 'aquarium': {
         const capacity = aquariumCapacity(s);
         const income = aquariumIncome(s);
-        const care =
-          s.aquariumCare > 0 ? t.wellFed(s.aquariumCare) : t.notFed;
+        const care = s.aquariumCare > 0 ? t.wellFed(s.aquariumCare) : t.notFed;
         const header =
           `<div class="hub-tag">${s.aquarium.length} / ${capacity} ${t.inTank} · ${care}</div>` +
           `<div class="hub-tag subtle">${t.income(income)}</div>`;
@@ -201,10 +221,9 @@ export class Hub {
       case 'kitchen': {
         if (!s.facilities.kitchen) return `<p>${t.needKitchen}</p>`;
         const selected = s.meal;
-        const header =
-          `<div class="hub-tag">${icon(ChefHat)} Cozinha nível ${s.facilities.kitchen} / 3 · ${
-            selected ? `${t.dish}: ${escape(RECIPES[selected].name)}` : t.noDish
-          }</div>`;
+        const header = `<div class="hub-tag">${icon(ChefHat)} Cozinha nível ${s.facilities.kitchen} / 3 · ${
+          selected ? `${t.dish}: ${escape(RECIPES[selected].name)}` : t.noDish
+        }</div>`;
         return (
           header +
           RECIPE_ORDER.map((id) => {
@@ -267,42 +286,47 @@ export class Hub {
         return (
           `<select id="biomeFilter" aria-label="Filtrar por bioma">
           <option value="-1">Todos os biomas · ${species.filter((f) => s.catalog[f.id]).length}/${species.length}</option>
+          <option value="-2" ${this.biome === -2 ? 'selected' : ''}>Gigantes do mar · ${giants.filter((g) => s.catalog[g.id]).length}/6</option>
           ${BIOME_ORDER.map((id, i) => {
             const local = species.filter((f) => f.biome === i);
             return `<option value="${i}" ${i === this.biome ? 'selected' : ''}>${BIOMES[id].name} · ${local.filter((f) => s.catalog[f.id]).length}/${local.length}</option>`;
           }).join('')}</select>` +
-          species
-            .filter((f) => this.biome < 0 || f.biome === this.biome)
-            .map((f) => {
-              const entry = s.catalog[f.id],
-                last = entry?.lastCatch;
-              const region = BIOMES[BIOME_ORDER[f.biome]];
-              const caption = `${region.name} · ${f.depth.join('–')} m · ${pt.levels[f.rarity]}`;
-              const hint =
-                f.hint +
-                (f.rarity > 1
-                  ? ' ' +
-                    t.bait +
-                    ' · ' +
-                    f.bait.map((i) => Object.values(BAITS)[i].name).join(' / ')
-                  : '');
-              const gift = entry && f.special ? '<br>' + f.special.reward : '';
-              const info = entry
-                ? `${f.description}<br>${entry.count} ${t.caught} · ${t.record} ${entry.maxLength} cm / ${entry.maxWeight} kg<br>${t.last} · ${dimensions(last)} · ${BIOMES[last.biome].name} · ${last.depth} m · ${last.hour}h · ${WEATHER[last.weather]} · ${BAITS[last.bait].name} · ${t.tool[last.method]}`
-                : '';
-              return row(
-                entry ? f.name : t.unknown,
-                (info ? info + gift + '<br>' : '') + hint,
-                '',
-                caption,
-              );
-            })
-            .join('')
+          (this.biome === -2
+            ? this.giantsGuide()
+            : species
+                .filter((f) => this.biome < 0 || f.biome === this.biome)
+                .map((f) => {
+                  const entry = s.catalog[f.id],
+                    last = entry?.lastCatch;
+                  const region = BIOMES[BIOME_ORDER[f.biome]];
+                  const caption = `${region.name} · ${f.depth.join('–')} m · ${pt.levels[f.rarity]}`;
+                  const hint =
+                    f.hint +
+                    (f.rarity > 1
+                      ? ' ' +
+                        t.bait +
+                        ' · ' +
+                        f.bait.map((i) => Object.values(BAITS)[i].name).join(' / ')
+                      : '');
+                  const gift = entry && f.special ? '<br>' + f.special.reward : '';
+                  const info = entry
+                    ? `${f.description}<br>${entry.count} ${t.caught} · ${t.record} ${entry.maxLength} cm / ${entry.maxWeight} kg<br>${t.last} · ${dimensions(last)} · ${BIOMES[last.biome].name} · ${last.depth} m · ${last.hour}h · ${WEATHER[last.weather]} · ${BAITS[last.bait].name} · ${t.tool[last.method]}`
+                    : '';
+                  return row(
+                    entry ? f.name : t.unknown,
+                    (info ? info + gift + '<br>' : '') + hint,
+                    '',
+                    caption,
+                  );
+                })
+                .join(''))
         );
       case 'workshop':
         return (
+          `<button class="guide-entry" data-action="giants"><span class="giant-art"></span><span><small>Guia de campo · ${giants.filter((g) => s.catalog[g.id]).length}/6</small>Gigantes do mar</span>${icon(ArrowRight)}</button>` +
           `<div class="hub-tag">${t.equipment}</div>` +
           entries(EQUIPMENT)
+            .sort(([a], [b]) => Number(b === 'net') - Number(a === 'net'))
             .map(([id, e]) => {
               const tier = s.equipment[id],
                 cost = e.costs[tier - 1],
@@ -397,9 +421,9 @@ export class Hub {
     const content = this.root.querySelector<HTMLElement>('.hub-content')!;
     content.scrollTop = scroll;
     if (this.tab === 'orders') {
-      const current = [...content.querySelectorAll<HTMLButtonElement>('[data-action="order"]')].find(
-        (button) => button.textContent?.trim() !== t.completed,
-      );
+      const current = [
+        ...content.querySelectorAll<HTMLButtonElement>('[data-action="order"]'),
+      ].find((button) => button.textContent?.trim() !== t.completed);
       const article = current?.closest('article');
       if (article) {
         content.scrollTop = Math.max(
@@ -434,6 +458,17 @@ export class Hub {
           }
           const id = el.dataset.id ?? '';
           switch (el.dataset.action) {
+            case 'giants':
+              this.tab = 'catalog';
+              this.biome = -2;
+              this.message = '';
+              this.render(true);
+              break;
+            case 'seeNet':
+              this.tab = 'workshop';
+              this.message = '';
+              this.render(true);
+              break;
             case 'pause':
               this.onPause();
               break;
@@ -474,9 +509,7 @@ export class Hub {
               break;
             case 'meal':
               this.action(() =>
-                this.game.selectMeal(
-                  this.game.state.meal === id ? null : (id as RecipeId),
-                ),
+                this.game.selectMeal(this.game.state.meal === id ? null : (id as RecipeId)),
               );
               break;
             case 'research':

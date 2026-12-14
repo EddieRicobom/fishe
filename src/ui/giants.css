@@ -1,0 +1,120 @@
+.hub .guide-entry,
+.giant-guide header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #073342;
+  color: var(--paper);
+  border-radius: 6px;
+  padding: 8px 12px;
+  text-align: left;
+  font: 700 19px var(--serif);
+}
+.hub .guide-entry {
+  width: 100%;
+  white-space: normal;
+}
+.guide-entry span:nth-child(2) {
+  flex: 1;
+}
+.guide-entry small,
+.giant-file small {
+  display: block;
+  font: 700 11px/1.5 monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.giant-art {
+  display: block;
+  aspect-ratio: 1;
+  background: url('./giants.png') no-repeat;
+  background-size: 300% 200%;
+  width: 100%;
+  max-width: 148px;
+  justify-self: center;
+}
+.guide-entry .giant-art {
+  width: 70px;
+  background-position: 100% 0;
+  margin: -9px 0;
+  filter: drop-shadow(0 2px 3px #00142555);
+}
+.giant-guide header b {
+  font: 700 14px monospace;
+  color: var(--mint);
+}
+.giant-guide p {
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 10px 0;
+}
+.giant-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.giant-file {
+  display: grid;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid #123e4740;
+  background: #ffecc2;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.giant-file .giant-art {
+  margin: -7% 0 -4%;
+}
+.giant-file strong {
+  font: 700 16px/1.1 var(--serif);
+  color: var(--ink);
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.giant-file span,
+.giant-file b {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.giant-file small {
+  color: #993413;
+}
+.giant-file.logged {
+  background: #daf5e7;
+  border-color: #1b7565;
+}
+.giant-file.logged small {
+  color: #116151;
+}
+.hub .giant-guide button {
+  width: 100%;
+  background: var(--mint);
+  margin-top: 10px;
+}
+.hub .hub-panel:has(.giant-guide) .hub-license,
+.hub .hub-panel:has(.giant-guide) .hub-tip {
+  display: none;
+}
+#lock.ready-giant {
+  border: 3px double #fff5ab;
+  box-shadow: 0 0 14px #ffd96a;
+}
+#lock.ready-giant span {
+  color: #ffe889;
+}
+.hud:has(#lock.ready-giant:not([hidden])) #instruction {
+  background: #ffe296;
+  color: #072d35;
+}
+@media (max-width: 760px) {
+  .giant-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hub .guide-entry {
+    font-size: 17px;
+  }
+  .giant-file strong {
+    font-size: 14px;
+  }
+}

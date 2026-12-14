@@ -1,12 +1,8 @@
 import './ui/style.css';
 import { SwimInput, touchMode } from './ui/touch';
 import { Game } from './core/game';
-import {
-  CONTROL_ACTIONS,
-  DEFAULT_BINDINGS,
-  isControlAction,
-  keyName,
-} from './core/controls';
+import { orderReason } from './core/economy';
+import { CONTROL_ACTIONS, DEFAULT_BINDINGS, isControlAction, keyName } from './core/controls';
 import { clamp } from './core/world';
 import type { ActionResult, ControlAction, GameEvent, Quality } from './core/types';
 import { World } from './render/renderer';
@@ -14,7 +10,9 @@ import { Hub } from './ui/hub';
 import { hud, updateHud } from './ui/hud';
 import { dialog, title, type Page } from './ui/menu';
 import { pt } from './data/pt';
+import { ORDERS } from './data/progression';
 import { Sound } from './audio/sound';
+import { CatchFeedback, showExpeditionRecap } from './ui/recap';
 
 const ui = document.getElementById('ui')!,
   modal = document.getElementById('modal')!,
@@ -24,6 +22,8 @@ const ui = document.getElementById('ui')!,
 const game = new Game(),
   audio = new Sound();
 const swim = new SwimInput();
+const catchFeedback = new CatchFeedback(feedback);
+let tripProgress: { trip: number; xp: number; stockSize: number; resumed: boolean } | undefined;
 let rodPointer: number | undefined;
 document.body.classList.toggle(
   'touch',
@@ -48,10 +48,7 @@ type CaptionEntry = { id: number; text: string };
 let captionEntries: CaptionEntry[] = [];
 let captionSequence = 0;
 const escapeText = (value: string) =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const bind = (action: ControlAction) => game.state.settings.bindings[action];
 const isCode = (code: string, action: ControlAction) => bind(action) === code;
 
@@ -64,9 +61,7 @@ function toast(text: string, life = 2800) {
   toastTimer = window.setTimeout(() => (feedback.textContent = ''), life);
 }
 function renderCaptions() {
-  captions.innerHTML = captionEntries
-    .map((entry) => `<p>${escapeText(entry.text)}</p>`)
-    .join('');
+  captions.innerHTML = captionEntries.map((entry) => `<p>${escapeText(entry.text)}</p>`).join('');
 }
 function clearCaptions() {
   captionEntries = [];
@@ -89,6 +84,7 @@ function applySettings() {
   const settings = game.state.settings;
   document.body.classList.toggle('high-contrast', settings.highContrast);
   document.body.classList.toggle('text-large', settings.largeText);
+  document.body.classList.toggle('reduced-motion', settings.reducedMotion);
   if (!settings.subtitles) clearCaptions();
 }
 function reset() {
@@ -127,8 +123,9 @@ function paintModal() {
     const target =
       (remapping
         ? modal.querySelector<HTMLElement>('.keybind.capturing')
-        : modal.querySelector<HTMLElement>('.dialog select, .dialog input, .dialog .keybind, .dialog .choice')) ??
-      modal.querySelector<HTMLElement>('button');
+        : modal.querySelector<HTMLElement>(
+            '.dialog select, .dialog input, .dialog .keybind, .dialog .choice',
+          )) ?? modal.querySelector<HTMLElement>('button');
     target?.focus();
   }
 }
@@ -160,6 +157,7 @@ function show() {
   reset();
   applySettings();
   toast('');
+  catchFeedback.clear();
   if (!playing) {
     shown = '';
     document.body.classList.remove('hub-active');
@@ -173,6 +171,14 @@ function show() {
     hub = new Hub(ui, game, events, pause);
     hub.render();
   } else {
+    if (tripProgress?.trip !== game.state.trip) {
+      tripProgress = {
+        trip: game.state.trip,
+        xp: game.state.xp,
+        stockSize: game.state.inventory.length,
+        resumed: game.state.expedition!.clock > 0 || game.state.expedition!.haul.length > 0,
+      };
+    }
     const player = game.state.expedition!.player;
     yaw = player.yaw;
     pitch = player.pitch;
@@ -186,19 +192,38 @@ function events() {
   if (playing && shown !== game.state.scene) {
     show();
     clearCaptions();
+    if (game.state.scene === 'hub' && tripProgress) {
+      showExpeditionRecap(ui, {
+        rescue: queue.find((event) => event.type === 'rescue')?.message,
+        xp: game.state.xp - tripProgress.xp,
+        resumed: tripProgress.resumed,
+        ready: ORDERS.filter((order) => !orderReason(game.state, order.id)).length,
+        catchBatch: game.state.inventory.slice(tripProgress.stockSize).map((record) => ({
+          record,
+          value: game.saleValue(record.id),
+        })),
+      });
+      tripProgress = undefined;
+    }
   }
   for (const event of queue) {
     audio.play(event.type);
     world?.event(event);
     pushCaption(event);
   }
+  if (shown === 'boat' || shown === 'dive') {
+    const catches = queue.flatMap((event) => (event.record ? [event.record] : []));
+    if (catches.length) catchFeedback.show(catches, shown);
+  }
   const highlight =
-    queue.find((e) => ['rescue', 'unlock', 'boss'].includes(e.type)) ??
-    queue.find((e) => ['catch', 'cook', 'research'].includes(e.type)) ??
+    queue.find((e) => ['unlock', 'boss'].includes(e.type)) ??
+    queue.find((e) => ['cook', 'research'].includes(e.type)) ??
     queue.find(
       (e) =>
         ![
           'scene',
+          'catch',
+          'rescue',
           'hook',
           'cast',
           'bite',
@@ -210,14 +235,7 @@ function events() {
         ].includes(e.type) && e.message,
     );
   if (highlight?.message) {
-    const fish = queue.filter((e) => e.record);
-    toast(
-      highlight.message +
-        (highlight.record
-          ? ' · ' + pt.levels[highlight.record.rarity] + (fish.length > 1 ? ' ×' + fish.length : '')
-          : ''),
-      ['rescue', 'boss'].includes(highlight.type) ? 5500 : 2400,
-    );
+    toast(highlight.message, highlight.type === 'boss' ? 5500 : 2400);
   }
 }
 function act(r: ActionResult) {
@@ -233,6 +251,7 @@ function start(fresh: boolean) {
     world = new World(canvas);
   }
   if (fresh) {
+    tripProgress = undefined;
     const result = game.newGame();
     if (!result.ok) window.setTimeout(() => toast(pt.unavailable), 0);
   }
@@ -548,5 +567,6 @@ if (import.meta.hot)
   import.meta.hot.dispose(() => {
     abort.abort();
     cancelAnimationFrame(frame);
+    catchFeedback.destroy();
     world?.destroy();
   });

@@ -50,6 +50,8 @@ test('captura, volta ao porto e salva por toque nas duas orientações', async (
   await page.locator('[data-touch="surface"]').tap();
   await page.locator('[data-act="port"]').tap();
   await expect(hub).toBeVisible();
+  await expect(page.locator('.expedition-recap')).toContainText('Captura mais valiosa');
+  await capture('retorno');
   await page.locator('.hub-top').getByRole('button', { name: 'Pausar' }).tap();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Salvar jogo' }).tap();
