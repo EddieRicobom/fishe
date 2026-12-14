@@ -6,30 +6,36 @@ type Point = [number, number, number];
 type Part = 'body' | 'fin' | 'iris' | 'pupil' | 'luminous' | 'detail';
 
 const profiles: Record<FishVisual['shape'], readonly number[]> = {
-  fusiform: [.12, .18, .47, .78, .96, 1, .91, .65, .11],
-  deep: [.14, .22, .59, .85, .99, 1, .92, .72, .14],
-  flat: [.10, .18, .55, .85, 1, .91, .81, .58, .09],
-  ribbon: [.025, .24, .44, .63, .79, .88, .91, 1, .12],
-  eel: [.035, .25, .47, .60, .76, .86, .91, 1, .39],
-  ray: [.041, .14, .32, .72, 1, 1, .78, .58, .045],
-  angler: [.095, .18, .40, .64, .82, 1, .99, .89, .24],
-  shark: [.12, .19, .35, .61, .87, 1, .95, .65, .045],
+  fusiform: [0.12, 0.18, 0.47, 0.78, 0.96, 1, 0.91, 0.65, 0.11],
+  deep: [0.14, 0.22, 0.59, 0.85, 0.99, 1, 0.92, 0.72, 0.14],
+  flat: [0.1, 0.18, 0.55, 0.85, 1, 0.91, 0.81, 0.58, 0.09],
+  ribbon: [0.025, 0.24, 0.44, 0.63, 0.79, 0.88, 0.91, 1, 0.12],
+  eel: [0.035, 0.25, 0.47, 0.6, 0.76, 0.86, 0.91, 1, 0.39],
+  ray: [0.041, 0.14, 0.32, 0.72, 1, 1, 0.78, 0.58, 0.045],
+  angler: [0.095, 0.18, 0.4, 0.64, 0.82, 1, 0.99, 0.89, 0.24],
+  shark: [0.12, 0.19, 0.35, 0.61, 0.87, 1, 0.95, 0.65, 0.045],
 };
 
 const bodyLength: Record<FishVisual['shape'], [number, number]> = {
-  fusiform: [-.35, .445], deep: [-.30, .40], flat: [-.36, .425], ribbon: [-.49, .465],
-  eel: [-.51, .455], ray: [-.294, .36], angler: [-.34, .414], shark: [-.345, .485],
+  fusiform: [-0.35, 0.445],
+  deep: [-0.3, 0.4],
+  flat: [-0.36, 0.425],
+  ribbon: [-0.49, 0.465],
+  eel: [-0.51, 0.455],
+  ray: [-0.294, 0.36],
+  angler: [-0.34, 0.414],
+  shark: [-0.345, 0.485],
 };
 
 function smoothProfile(samples: readonly number[], t: number): number {
-  const pos = THREE.MathUtils.clamp(t, 0, .999999) * (samples.length - 1);
+  const pos = THREE.MathUtils.clamp(t, 0, 0.999999) * (samples.length - 1);
   const i = Math.floor(pos);
   const k = pos - i;
   const a = samples[Math.max(0, i - 1)];
   const b = samples[i];
   const c = samples[i + 1];
   const d = samples[Math.min(samples.length - 1, i + 2)];
-  return b + .5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * b - a - 3 * c + d)));
+  return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * b - a - 3 * c + d)));
 }
 
 function meshGeometry(positions: number[], uv: number[], indices: number[]): THREE.BufferGeometry {
@@ -42,7 +48,7 @@ function meshGeometry(positions: number[], uv: number[], indices: number[]): THR
 }
 
 function curve(points: Point[]): THREE.CatmullRomCurve3 {
-  return new THREE.CatmullRomCurve3(points.map(row => new THREE.Vector3(...row)));
+  return new THREE.CatmullRomCurve3(points.map((row) => new THREE.Vector3(...row)));
 }
 
 function fin(root: Point[], edge: Point[], camber: number, horizontal = false): THREE.BufferGeometry {
@@ -64,42 +70,65 @@ function fin(root: Point[], edge: Point[], camber: number, horizontal = false): 
       positions.push(p.x, p.y + (horizontal ? bow : 0), p.z + (horizontal ? 0 : bow));
       uv.push(u, v);
       const current = i * (height + 1) + j;
-      if (i > 0 && j > 0) indices.push(current, current - 1, current - height - 1, current - height - 1, current - 1, current - height - 2);
+      if (i > 0 && j > 0)
+        indices.push(
+          current,
+          current - 1,
+          current - height - 1,
+          current - height - 1,
+          current - 1,
+          current - height - 2,
+        );
     }
   }
   return meshGeometry(positions, uv, indices);
 }
 
 function sphere(center: Point, scale: Point, detail = 12): THREE.BufferGeometry {
-  return new THREE.SphereGeometry(1, detail, Math.ceil(detail * .65)).scale(...scale).translate(...center);
+  return new THREE.SphereGeometry(1, detail, Math.ceil(detail * 0.65))
+    .scale(...scale)
+    .translate(...center);
 }
 
 function stroke(points: Point[], radius: number): THREE.BufferGeometry {
   return new THREE.TubeGeometry(curve(points), 10, radius, 5, false);
 }
 
-export function fishGeometry(visual: FishVisual, id: string, decorative = false): Partial<Record<Part, THREE.BufferGeometry>> {
+export function fishGeometry(
+  visual: FishVisual,
+  id: string,
+  decorative = false,
+): Partial<Record<Part, THREE.BufferGeometry>> {
   const parts: Partial<Record<Part, THREE.BufferGeometry>> = {};
-  const { shape, tail: [spread, fork], fins: [dorsal, pectoral], height, width } = visual;
+  const {
+    shape,
+    tail: [spread, fork],
+    fins: [dorsal, pectoral],
+    height,
+    width,
+  } = visual;
   const rigidBox = id === 'peixe-cofre';
   const [rear, nose] = bodyLength[shape];
-  const back = rigidBox ? -.225 : rear;
+  const back = rigidBox ? -0.225 : rear;
   const cross = (x: number) => {
     const t = (x - back) / (nose - back);
-    const envelope = id === 'eel'
-      ? smoothProfile([.045, .24, .38, .52, .59, .72, .81, 1, .26], t)
-      : smoothProfile(profiles[shape], t);
-    const widthEnvelope = shape === 'shark'
-      ? smoothProfile([.13, .21, .43, .73, .96, 1, .92, .69, .065], t) : envelope;
+    const envelope =
+      id === 'eel'
+        ? smoothProfile([0.045, 0.24, 0.38, 0.52, 0.59, 0.72, 0.81, 1, 0.26], t)
+        : smoothProfile(profiles[shape], t);
+    const widthEnvelope =
+      shape === 'shark'
+        ? smoothProfile([0.13, 0.21, 0.43, 0.73, 0.96, 1, 0.92, 0.69, 0.065], t)
+        : envelope;
     return { h: height * envelope, w: width * widthEnvelope };
   };
   const midline = (x: number) => {
-    const skew = shape === 'shark' ? -.055 : shape === 'angler' ? -.016 : .005;
+    const skew = shape === 'shark' ? -0.055 : shape === 'angler' ? -0.016 : 0.005;
     return skew * Math.pow(Math.max(0, x / nose), 2);
   };
   const surfaceZ = (x: number, y: number) => {
     const { h, w } = cross(x);
-    const level = (y - midline(x)) / Math.max(h, .005);
+    const level = (y - midline(x)) / Math.max(h, 0.005);
     const exponent = rigidBox ? 3.7 : 2;
     return w * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(level), exponent)), 1 / exponent);
   };
@@ -112,20 +141,20 @@ export function fishGeometry(visual: FishVisual, id: string, decorative = false)
     const t = i / segments;
     const x = THREE.MathUtils.lerp(back, nose, t);
     const { h, w } = cross(x);
-    const pinch = i === 0 || i === segments ? .008 : 1;
+    const pinch = i === 0 || i === segments ? 0.008 : 1;
     for (let j = 0; j < sides; j++) {
-      const angle = j / sides * Math.PI * 2;
+      const angle = (j / sides) * Math.PI * 2;
       let y = Math.cos(angle);
       let z = Math.sin(angle);
       if (rigidBox) {
-        y = Math.sign(y) * Math.pow(Math.abs(y), .53);
-        z = Math.sign(z) * Math.pow(Math.abs(z), .53) * (1 - y * .23);
+        y = Math.sign(y) * Math.pow(Math.abs(y), 0.53);
+        z = Math.sign(z) * Math.pow(Math.abs(z), 0.53) * (1 - y * 0.23);
       }
       bodyPositions.push(x, y * h * pinch + midline(x), z * w * pinch);
       bodyUV.push(t, j / sides);
       if (i > 0) {
         const previous = (i - 1) * sides + j;
-        const next = (i - 1) * sides + (j + 1) % sides;
+        const next = (i - 1) * sides + ((j + 1) % sides);
         bodyIndices.push(previous, next, previous + sides, previous + sides, next, next + sides);
       }
     }
@@ -139,111 +168,252 @@ export function fishGeometry(visual: FishVisual, id: string, decorative = false)
 
   if (shape === 'ray') {
     for (const side of [-1, 1]) {
-      fins.push(fin(
-        [[.31, .020, .10 * side], [.15, -.004, .14 * side], [-.10, .002, .16 * side], [-.29, .005, .02 * side]],
-        id === 'mosaico'
-          ? [[.31, .017, .10 * side], [.15, .021, width * .74 * side], [-.085, -.016, width * side], [-.29, .005, .02 * side]]
-          : [[.31, .011, .10 * side], [.22, .022, width * .72 * side], [-.19, -.049, width * side], [-.312, .007, .02 * side]],
-        .031, true,
-      ));
+      fins.push(
+        fin(
+          [
+            [0.31, 0.02, 0.1 * side],
+            [0.15, -0.004, 0.14 * side],
+            [-0.1, 0.002, 0.16 * side],
+            [-0.29, 0.005, 0.02 * side],
+          ],
+          id === 'mosaico'
+            ? [
+                [0.31, 0.017, 0.1 * side],
+                [0.15, 0.021, width * 0.74 * side],
+                [-0.085, -0.016, width * side],
+                [-0.29, 0.005, 0.02 * side],
+              ]
+            : [
+                [0.31, 0.011, 0.1 * side],
+                [0.22, 0.022, width * 0.72 * side],
+                [-0.19, -0.049, width * side],
+                [-0.312, 0.007, 0.02 * side],
+              ],
+          0.031,
+          true,
+        ),
+      );
     }
-    details.push(stroke([[-.23, .005, 0], [-.41, .012, .014], [-.57, .021, .024], [-.66, .042, .019]], .011));
+    details.push(
+      stroke(
+        [
+          [-0.23, 0.005, 0],
+          [-0.41, 0.012, 0.014],
+          [-0.57, 0.021, 0.024],
+          [-0.66, 0.042, 0.019],
+        ],
+        0.011,
+      ),
+    );
   } else {
     const topTail = shape === 'shark' ? 1.29 : 1;
-    const tailReach = id === 'eel' ? .063 : shape === 'eel' || shape === 'ribbon' ? .115 : .24;
-    fins.push(fin(
-      [[back + .08, height * .14, 0], [back + .064, 0, 0], [back + .075, -height * .14, 0]],
-      [[back - .09, spread * topTail * .62, 0], [back - tailReach, spread * topTail, 0],
-        [back - tailReach * (1 - fork * .63), 0, 0],
-        [back - tailReach * .99, -spread * (shape === 'shark' ? .74 : .96), 0],
-        [back - .05, -spread * .24, 0]],
-      .018,
-    ));
-    const flankTop = (x: number): Point => [x, cross(x).h * .9 + midline(x), 0];
+    const tailReach = id === 'eel' ? 0.063 : shape === 'eel' || shape === 'ribbon' ? 0.115 : 0.24;
+    fins.push(
+      fin(
+        [
+          [back + 0.08, height * 0.14, 0],
+          [back + 0.064, 0, 0],
+          [back + 0.075, -height * 0.14, 0],
+        ],
+        [
+          [back - 0.09, spread * topTail * 0.62, 0],
+          [back - tailReach, spread * topTail, 0],
+          [back - tailReach * (1 - fork * 0.63), 0, 0],
+          [back - tailReach * 0.99, -spread * (shape === 'shark' ? 0.74 : 0.96), 0],
+          [back - 0.05, -spread * 0.24, 0],
+        ],
+        0.018,
+      ),
+    );
+    const flankTop = (x: number): Point => [x, cross(x).h * 0.9 + midline(x), 0];
     if (shape === 'flat') {
       for (const side of [-1, 1]) {
-        fins.push(fin(
-          [[-.33, .002, .04 * side], [-.07, .01, .16 * side], [.22, .004, .20 * side], [.38, -.001, .05 * side]],
-          [[-.33, .002, .04 * side], [-.12, -.003, .27 * side], [.20, -.015, .265 * side], [.38, -.001, .05 * side]],
-          .008, true,
-        ));
+        fins.push(
+          fin(
+            [
+              [-0.33, 0.002, 0.04 * side],
+              [-0.07, 0.01, 0.16 * side],
+              [0.22, 0.004, 0.2 * side],
+              [0.38, -0.001, 0.05 * side],
+            ],
+            [
+              [-0.33, 0.002, 0.04 * side],
+              [-0.12, -0.003, 0.27 * side],
+              [0.2, -0.015, 0.265 * side],
+              [0.38, -0.001, 0.05 * side],
+            ],
+            0.008,
+            true,
+          ),
+        );
       }
     } else if (shape === 'eel' || shape === 'ribbon') {
-      const crest = [flankTop(-.48), flankTop(-.31), flankTop(-.125), flankTop(.085), flankTop(.297)];
-      fins.push(fin(crest, crest.map(([x, y, z], i) => {
-        const rise = id === 'constelacao' ? [0, .78, 1.14, .79, 0] : [0, .32, .63, .74, 0];
-        return [x - (i % 2 ? .075 : .01), y + rise[i] * dorsal, z];
-      }), .013));
+      const crest = [
+        flankTop(-0.48),
+        flankTop(-0.31),
+        flankTop(-0.125),
+        flankTop(0.085),
+        flankTop(0.297),
+      ];
+      fins.push(
+        fin(
+          crest,
+          crest.map(([x, y, z], i) => {
+            const rise = id === 'constelacao' ? [0, 0.78, 1.14, 0.79, 0] : [0, 0.32, 0.63, 0.74, 0];
+            return [x - (i % 2 ? 0.075 : 0.01), y + rise[i] * dorsal, z];
+          }),
+          0.013,
+        ),
+      );
       if (id === 'constelacao' || id === 'dragao-de-nevoa') {
-        for (const x of [-.29, -.08, .125]) {
-          const [a, b] = [flankTop(x - .107), flankTop(x + .072)];
-          fins.push(fin([a, flankTop(x), b], [a, [x - .125, a[1] + dorsal * (id === 'constelacao' ? 1.16 : .92), 0], b], .017));
+        for (const x of [-0.29, -0.08, 0.125]) {
+          const [a, b] = [flankTop(x - 0.107), flankTop(x + 0.072)];
+          fins.push(
+            fin(
+              [a, flankTop(x), b],
+              [a, [x - 0.125, a[1] + dorsal * (id === 'constelacao' ? 1.16 : 0.92), 0], b],
+              0.017,
+            ),
+          );
         }
       }
     } else {
-      const start = flankTop(rigidBox ? -.145 : -.276);
-      const end = flankTop(shape === 'shark' ? .105 : .229);
-      const tip: Point = [shape === 'shark' ? -.098 : -.073, dorsal + cross(0).h * .82, 0];
-      const shoulder: Point = [shape === 'shark' ? -.055 : .074, dorsal * .57 + cross(.1).h, 0];
+      const start = flankTop(rigidBox ? -0.145 : -0.276);
+      const end = flankTop(shape === 'shark' ? 0.105 : 0.229);
+      const tip: Point = [shape === 'shark' ? -0.098 : -0.073, dorsal + cross(0).h * 0.82, 0];
+      const shoulder: Point = [shape === 'shark' ? -0.055 : 0.074, dorsal * 0.57 + cross(0.1).h, 0];
       if (id === 'trilha') {
-        const gap = flankTop(.012);
-        fins.push(fin([start, flankTop(-.17), gap], [start, [-.188, tip[1] * .62, 0], gap], .015));
-        fins.push(fin([gap, flankTop(.095), end], [gap, [.06, shoulder[1] * 1.25, 0], end], .011));
+        const gap = flankTop(0.012);
+        fins.push(fin([start, flankTop(-0.17), gap], [start, [-0.188, tip[1] * 0.62, 0], gap], 0.015));
+        fins.push(fin([gap, flankTop(0.095), end], [gap, [0.06, shoulder[1] * 1.25, 0], end], 0.011));
       } else {
-        fins.push(fin([start, flankTop(-.07), end], [start, tip, shoulder, end], .016));
+        fins.push(fin([start, flankTop(-0.07), end], [start, tip, shoulder, end], 0.016));
       }
       if (id === 'peixe-lua') {
-        fins.push(fin([[-.29, -.102, 0], [-.15, -.239, 0], [.02, -.24, 0]],
-          [[-.29, -.102, 0], [-.25, -.472, 0], [-.13, -.402, 0], [.02, -.24, 0]], -.013));
+        fins.push(
+          fin(
+            [
+              [-0.29, -0.102, 0],
+              [-0.15, -0.239, 0],
+              [0.02, -0.24, 0],
+            ],
+            [
+              [-0.29, -0.102, 0],
+              [-0.25, -0.472, 0],
+              [-0.13, -0.402, 0],
+              [0.02, -0.24, 0],
+            ],
+            -0.013,
+          ),
+        );
       }
     }
     for (const side of [-1, 1]) {
-      const joint: Point = [.143, -.032, side * surfaceZ(.143, -.032) * .91];
-      const hinge: Point = [.222, -.006, side * surfaceZ(.222, -.006) * .87];
-      fins.push(fin([joint, hinge], [joint, [-.147, -.073 - pectoral * .43, side * (width * .75 + pectoral * .81)], hinge], .014, true));
+      const joint: Point = [0.143, -0.032, side * surfaceZ(0.143, -0.032) * 0.91];
+      const hinge: Point = [0.222, -0.006, side * surfaceZ(0.222, -0.006) * 0.87];
+      fins.push(
+        fin(
+          [joint, hinge],
+          [joint, [-0.147, -0.073 - pectoral * 0.43, side * (width * 0.75 + pectoral * 0.81)], hinge],
+          0.014,
+          true,
+        ),
+      );
       if (shape === 'shark') {
-        fins.push(fin([[-.257, -.074, side * width * .43], [-.13, -.079, side * width * .59]],
-          [[-.257, -.074, side * width * .43], [-.31, -.135, side * width * 1.13], [-.13, -.079, side * width * .59]], .012, true));
+        fins.push(
+          fin(
+            [
+              [-0.257, -0.074, side * width * 0.43],
+              [-0.13, -0.079, side * width * 0.59],
+            ],
+            [
+              [-0.257, -0.074, side * width * 0.43],
+              [-0.31, -0.135, side * width * 1.13],
+              [-0.13, -0.079, side * width * 0.59],
+            ],
+            0.012,
+            true,
+          ),
+        );
       }
     }
   }
 
-  const eyeX = shape === 'shark' ? .305 : shape === 'ray' ? .208 : shape === 'eel' || shape === 'ribbon' ? .354 : .277;
-  const eyeY = shape === 'ray' ? height * .77 : height * .37 + midline(eyeX);
-  const radius = shape === 'shark' ? .023 : shape === 'angler' ? .032 : rigidBox ? .036 : shape === 'deep' ? .034 : .026;
+  const eyeX =
+    shape === 'shark'
+      ? 0.305
+      : shape === 'ray'
+        ? 0.208
+        : shape === 'eel' || shape === 'ribbon'
+          ? 0.354
+          : 0.277;
+  const eyeY = shape === 'ray' ? height * 0.77 : height * 0.37 + midline(eyeX);
+  const radius =
+    shape === 'shark'
+      ? 0.023
+      : shape === 'angler'
+        ? 0.032
+        : rigidBox
+          ? 0.036
+          : shape === 'deep'
+            ? 0.034
+            : 0.026;
   if (!decorative) {
     for (const side of [-1, 1]) {
       if (shape === 'flat' || shape === 'ray') {
-        const x = shape === 'flat' ? eyeX + .032 * side : eyeX;
-        const z = shape === 'flat' ? .051 + .034 * side : side * .091;
-        const y = shape === 'flat' ? cross(x).h * .95 : eyeY;
-        eyes.push(sphere([x, y, z], [radius, radius * .64, radius]));
-        pupils.push(sphere([x + .004, y + radius * .52, z], [radius * .58, radius * .29, radius * .66]));
+        const x = shape === 'flat' ? eyeX + 0.032 * side : eyeX;
+        const z = shape === 'flat' ? 0.051 + 0.034 * side : side * 0.091;
+        const y = shape === 'flat' ? cross(x).h * 0.95 : eyeY;
+        eyes.push(sphere([x, y, z], [radius, radius * 0.64, radius]));
+        pupils.push(
+          sphere([x + 0.004, y + radius * 0.52, z], [radius * 0.58, radius * 0.29, radius * 0.66]),
+        );
       } else {
         const z = surfaceZ(eyeX, eyeY) * side;
-        eyes.push(sphere([eyeX, eyeY, z], [radius, radius, radius * .60]));
-        pupils.push(sphere([eyeX + .004, eyeY + .003, z + radius * .52 * side], [radius * .59, radius * .64, radius * .25]));
-        luminous.push(sphere([eyeX + radius * .29, eyeY + radius * .37, z + radius * .70 * side],
-          [radius * .16, radius * .16, radius * .11], 8));
+        eyes.push(sphere([eyeX, eyeY, z], [radius, radius, radius * 0.6]));
+        pupils.push(
+          sphere(
+            [eyeX + 0.004, eyeY + 0.003, z + radius * 0.52 * side],
+            [radius * 0.59, radius * 0.64, radius * 0.25],
+          ),
+        );
+        luminous.push(
+          sphere(
+            [eyeX + radius * 0.29, eyeY + radius * 0.37, z + radius * 0.7 * side],
+            [radius * 0.16, radius * 0.16, radius * 0.11],
+            8,
+          ),
+        );
         if (shape !== 'eel' && shape !== 'ribbon') {
           const gillCount = shape === 'shark' ? 5 : 1;
           for (let i = 0; i < gillCount; i++) {
-            const x = (shape === 'shark' ? .113 : .157) + i * .019;
-            const points: Point[] = [height * .32, height * .03, -height * .32, -height * .57].map((y, j) => {
-              const u = x - Math.sin(j / 3 * Math.PI) * .018;
-              return [u, y, side * (surfaceZ(u, y) + .0023)];
-            });
-            details.push(stroke(points, gillCount > 1 ? .0031 : .0039));
+            const x = (shape === 'shark' ? 0.113 : 0.157) + i * 0.019;
+            const points: Point[] = [height * 0.32, height * 0.03, -height * 0.32, -height * 0.57].map(
+              (y, j) => {
+                const u = x - Math.sin((j / 3) * Math.PI) * 0.018;
+                return [u, y, side * (surfaceZ(u, y) + 0.0023)];
+              },
+            );
+            details.push(stroke(points, gillCount > 1 ? 0.0031 : 0.0039));
           }
         }
-        const edge = shape === 'shark' ? -.101 : shape === 'eel' ? -.027 : -.042;
-        const mouth: Point[] = [nose - .012, nose - .061, nose - .128].map((x, i) => {
-          const y = Math.max(-cross(x).h * .83 + midline(x), edge - i * .009);
-          return [x, y, side * (surfaceZ(x, y) + .003)];
+        const edge = shape === 'shark' ? -0.101 : shape === 'eel' ? -0.027 : -0.042;
+        const mouth: Point[] = [nose - 0.012, nose - 0.061, nose - 0.128].map((x, i) => {
+          const y = Math.max(-cross(x).h * 0.83 + midline(x), edge - i * 0.009);
+          return [x, y, side * (surfaceZ(x, y) + 0.003)];
         });
-        details.push(stroke(mouth, shape === 'angler' ? .010 : .0045));
+        details.push(stroke(mouth, shape === 'angler' ? 0.01 : 0.0045));
         if (id === 'trilha') {
-          details.push(stroke([[.36, -.052, .035 * side], [.30, -.118, .055 * side], [.21, -.181, .067 * side]], .005));
+          details.push(
+            stroke(
+              [
+                [0.36, -0.052, 0.035 * side],
+                [0.3, -0.118, 0.055 * side],
+                [0.21, -0.181, 0.067 * side],
+              ],
+              0.005,
+            ),
+          );
         }
       }
     }
@@ -251,8 +421,18 @@ export function fishGeometry(visual: FishVisual, id: string, decorative = false)
     parts.pupil = mergeGeometries(pupils);
   }
   if (shape === 'angler') {
-    details.push(stroke([[.16, .183, 0], [.207, .308, .003], [.322, .348, .004], [.421, .281, .005]], .011));
-    luminous.push(sphere([.425, .277, .005], [.036, .032, .036]));
+    details.push(
+      stroke(
+        [
+          [0.16, 0.183, 0],
+          [0.207, 0.308, 0.003],
+          [0.322, 0.348, 0.004],
+          [0.421, 0.281, 0.005],
+        ],
+        0.011,
+      ),
+    );
+    luminous.push(sphere([0.425, 0.277, 0.005], [0.036, 0.032, 0.036]));
   }
   parts.fin = mergeGeometries(fins);
   if (details.length > 0) parts.detail = mergeGeometries(details);

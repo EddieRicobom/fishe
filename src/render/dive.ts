@@ -1,182 +1,39 @@
-import * as T from "three";
-import { Part, random, vec, type XYZ } from "./shapes";
-import { SHELTERS, length } from "../core/world";
-import type { PlayerState } from "../core/types";
+import * as T from 'three';
+import { Part, random, vec, type XYZ } from './shapes';
+import { terrain } from '../core/terrain';
+import { stone, marineSurface } from './reef-material';
+import type { Diver } from './diver';
+export { Diver } from './diver';
 
-const suit = 0x102035,
-  black = 0x071321,
-  sun = 0xffaa18,
-  trim = 0x23d7c2,
-  strap = 0x324959;
-// Local forward is -Z. Hip and knee joints alternate through a flutter kick.
-export class Diver {
-  root = new T.Group();
-  rig = new T.Group();
-  hips: T.Group[] = [];
-  knees: T.Group[] = [];
-  palms: T.Group[] = [];
-  lamp = new T.SpotLight(0xadfaff, 60, 12, 0.49, 0.68, 1.6);
-  time = 0;
-  constructor() {
-    const b = new Part();
-    b.oval(suit, [0, 0, 0], [0.244, 0.16, 0.42])
-      .oval(black, [0, 0, 0.28], [0.22, 0.149, 0.21])
-      .oval(suit, [0, 0, -0.514], [0.172, 0.172, 0.197])
-      .oval(sun, [0, 0.05, -0.533], [0.175, 0.148, 0.175])
-      .box(black, [0, -0.023, -0.65], [0.38, 0.2, 0.18], undefined, 0.066)
-      .box(0x30add1, [0, -0.021, -0.69], [0.34, 0.15, 0.15], undefined, 0.05)
-      .box(strap, [0, 0.106, 0.2], [0.46, 0.21, 0.148], undefined, 0.043)
-      .pole(black, [0, 0.218, -0.3], [0, 0.218, 0.25], 0.138)
-      .oval(sun, [0, 0.218, 0.25], [0.137, 0.137, 0.105])
-      .oval(sun, [0, 0.218, -0.3], [0.134, 0.134, 0.088])
-      .pole(black, [0, 0.218, -0.33], [0, 0.218, -0.425], 0.057)
-      .tube(
-        black,
-        [
-          [0, 0.22, -0.403],
-          [0.245, 0.15, -0.445],
-          [0.232, -0.125, -0.51],
-          [0, -0.136, -0.69],
-        ],
-        0.023,
-      );
-    for (const s of [-1, 1]) {
-      b.box(
-        strap,
-        [0.166 * s, 0.084, -0.047],
-        [0.113, 0.124, 0.52],
-        undefined,
-        0.033,
-      );
-      b.pole(sun, [0, 0.218, 0.235 * s], [0, 0.218, 0.11 * s], 0.14);
-      b.pole(trim, [0, 0.218, 0.099 * s], [0, 0.218, 0.068 * s], 0.14);
-      b.oval(sun, [0.226 * s, 0, -0.249], [0.104, 0.122, 0.119]);
-      const arm = new T.Group();
-      arm.position.set(0.257 * s, 0, -0.227);
-      arm.add(
-        new Part()
-          .pole(suit, [0, 0, 0], [0.136 * s, -0.19, -0.14], 0.096, 0.07)
-          .oval(suit, [0.136 * s, -0.19, -0.14], [0.074, 0.08, 0.08])
-          .pole(
-            suit,
-            [0.136 * s, -0.19, -0.14],
-            [0.115 * s, -0.17, -0.444],
-            0.081,
-            0.052,
-          )
-          .pole(
-            trim,
-            [0.117 * s, -0.17, -0.38],
-            [0.115 * s, -0.17, -0.417],
-            0.064,
-          )
-          .oval(black, [0.11 * s, -0.17, -0.47], [0.066, 0.055, 0.103])
-          .build(),
-      );
-      this.palms.push(arm);
-      this.rig.add(arm);
-      const hip = new T.Group(),
-        knee = new T.Group();
-      hip.position.set(s * 0.119, 0, 0.31);
-      knee.position.z = 0.406;
-      hip.add(
-        new Part()
-          .pole(suit, [0, 0, 0], [0, 0, 0.41], 0.116, 0.083)
-          .pole(strap, [0, 0, 0.14], [0, 0, 0.19], 0.115)
-          .oval(black, [0, 0, 0.414], [0.087, 0.089, 0.093])
-          .build(),
-        knee,
-      );
-      knee.add(
-        new Part()
-          .pole(suit, [0, 0, 0], [0, 0, 0.39], 0.083, 0.051)
-          .pole(trim, [0, 0, 0.29], [0, 0, 0.327], 0.065)
-          .oval(black, [0, -0.03, 0.418], [0.078, 0.086, 0.128])
-          .box(
-            sun,
-            [0, -0.09, 0.674],
-            [0.202, 0.035, 0.514],
-            [0.078, 0, 0.045 * s],
-            0.017,
-          )
-          .box(black, [0, -0.068, 0.669], [0.042, 0.025, 0.47], [0.078, 0, 0])
-          .box(
-            black,
-            [0.098 * s, -0.068, 0.669],
-            [0.02, 0.038, 0.51],
-            [0.078, 0, 0],
-          )
-          .build(),
-      );
-      this.hips.push(hip);
-      this.knees.push(knee);
-      this.rig.add(hip);
-    }
-    this.rig.add(b.build());
-    this.root.add(this.rig, this.lamp, this.lamp.target);
-    this.lamp.position.set(0.31, 0.18, -0.7);
-    this.lamp.target.position.z = -9;
-  }
-  update(p: PlayerState, dt: number, range: number) {
-    const speed = Math.min(1, length(p.velocity) / 4);
-    this.time += dt * (2.4 + speed * 6);
-    this.root.position.copy(p.position);
-    this.root.rotation.set(p.pitch, p.yaw, 0, "YXZ");
-    this.rig.rotation.x = 0.47 - 0.4 * speed + 0.035 * Math.sin(this.time);
-    this.rig.rotation.z = 0.061 * Math.sin(this.time * 0.5);
-    this.rig.position.y = 0.045 * Math.cos(this.time * 0.5);
-    this.lamp.distance = range;
-    for (let i = 0; i < 2; i++) {
-      const a = this.time + i * Math.PI;
-      this.hips[i].rotation.x = Math.sin(a) * (0.18 + speed * 0.29);
-      this.knees[i].rotation.x = -0.29 + Math.cos(a) * 0.29;
-      this.palms[i].rotation.x = 0.21 * Math.cos(a);
-      this.palms[i].rotation.y = 0.19 * Math.sin(a);
-    }
-  }
-}
-
-function garden(deep: boolean, seed: number) {
+function garden(deep: boolean, seed: number, tex: T.Texture) {
   const rand = random(seed),
     p = new Part();
   const palette = deep
-    ? [0x492985, 0x22bbbe, 0x8269ff, 0xcf62de]
-    : [0xff5e42, 0xf58b39, 0xfcc65c, 0xd94264];
+    ? [0x9e4cff, 0x27fbea, 0x8269ff, 0xff5cdb]
+    : [0xd94c26, 0xe8803d, 0xebaf51, 0xc33449];
   const coral = (point: XYZ, a: number, h: number, n: number, c: number) => {
     const end: XYZ = [
       point[0] + h * Math.sin(a),
       point[1] + h * Math.cos(a),
       point[2] + h * (rand() - 0.5),
     ];
-    p.pole(c, point, end, h * 0.19, h * 0.107, 5);
+    p.pole(c, point, end, h * 0.127, h * 0.073, 7);
     if (n > 0) {
       coral(end, a - 0.3 - rand() * 0.51, h * 0.72, n - 1, c);
       coral(end, a + 0.2 + rand() * 0.55, h * 0.8, n - 1, c);
-    } else p.rock(deep ? 0x5ffaf2 : 0xffc389, end, [0.034, 0.044, 0.034]);
+    } else p.rock(deep ? 0x5ffaf2 : 0xffc389, end, [0.019, 0.027, 0.019]);
   };
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4,
       x = Math.sin(a) * (1 + rand() * 1.5),
       z = Math.cos(a) * (1 + rand() * 1.5);
     const h = rand() * 0.76;
-    p.rock(
-      deep ? 0x31375d : 0x49716b,
-      [x, h * 0.45, z],
-      [1.15, 0.64 + h * 0.38, 0.92],
-      [0, a, 0.22],
-    );
+    stone(p, deep ? 0x31375d : 0x49716b, [x, h * 0.45, z], [1.15, 0.64 + h * 0.38, 0.92], a, 3);
     const c = palette[i % 4];
     if (i % 3 === 0) {
       for (let j = 0; j < 6; j++) {
         const y = h + 0.63 + rand() * 0.57;
-        p.pole(
-          c,
-          [x, h + 0.31, z],
-          [x + 0.18 * Math.sin(j), y, z + 0.2 * Math.cos(j)],
-          0.092,
-          0.134,
-          8,
-        );
+        p.pole(c, [x, h + 0.31, z], [x + 0.18 * Math.sin(j), y, z + 0.2 * Math.cos(j)], 0.092, 0.134, 8);
         p.pole(
           0x3a3e57,
           [x + 0.18 * Math.sin(j), y, z + 0.2 * Math.cos(j)],
@@ -184,8 +41,7 @@ function garden(deep: boolean, seed: number) {
           0.094,
         );
       }
-    } else if (i % 3 === 1)
-      coral([x, h + 0.38, z], rand() - 0.5, 0.34 + rand() * 0.29, 3, c);
+    } else if (i % 3 === 1) coral([x, h + 0.38, z], rand() - 0.5, 0.27 + rand() * 0.26, 5, c);
     else
       for (let j = 0; j < 5; j++)
         p.rock(
@@ -194,19 +50,36 @@ function garden(deep: boolean, seed: number) {
           [0.61 - 0.05 * j, 0.097, 0.5],
           [0.2, a * j, 0.1],
         );
-    for (let j = 0; j < 7; j++) {
-      const s = rand() - 0.5;
-      p.rock(
-        deep ? 0x2d899e : 0x4aaf78,
-        [x + s, 0.76 + h, z + rand() * 0.48],
-        [0.081, 0.5 + rand(), 0.038],
-        [rand() - 0.5, a, s],
-      );
+    for (let j = 0; j < 15; j++) {
+      const x0 = x + rand() * 0.95 - 0.48,
+        z0 = z + rand() * 0.81,
+        len = 0.22 + rand() ** 2 * 1.08;
+      const lean = rand() - 0.34,
+        side = (rand() - 0.5) * 0.45;
+      const coords: number[] = [];
+      const width = 0.026 + rand() * 0.045;
+      for (let k = 0; k <= 7; k++) {
+        const f = k / 7,
+          blade = width * (1 - f ** 3);
+        const xx = x0 + len * lean * f * f + 0.07 * Math.sin(f * 6 + a);
+        const zz = z0 + side * f + 0.1 * Math.cos(f * 5 + a);
+        const yy = h + 0.36 + f * len;
+        for (const s of [-1, 1])
+          coords.push(xx + s * blade * Math.cos(a + f), yy, zz + s * blade * Math.sin(a + f));
+      }
+      const geo = new T.PlaneGeometry(1, 1, 1, 7);
+      geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
+      geo.computeVertexNormals();
+      p.put(geo, deep ? 0x225e72 : j % 2 ? 0x406c26 : 0x6b8a31, [0, 0, 0]);
     }
   }
-  return p.build();
+  const patch = p.build();
+  patch.castShadow = patch.receiveShadow = true;
+  patch.material.dispose();
+  patch.material = marineSurface(tex, true, deep);
+  return patch;
 }
-export function reef() {
+export function reef(tex: T.Texture) {
   const root = new T.Group(),
     rand = random(1681);
   const base = new Part();
@@ -222,45 +95,77 @@ export function reef() {
       1,
     );
   }
-  root.add(base.build());
+  const rockMaterial = marineSurface(tex);
+  const bottom = base.build();
+  bottom.material.dispose();
+  bottom.material = rockMaterial;
+  bottom.receiveShadow = true;
+  root.add(bottom);
   const gardens = [
-    garden(false, 33),
-    garden(false, 77),
-    garden(true, 88),
-    garden(true, 99),
+    garden(false, 33, tex),
+    garden(false, 77, tex),
+    garden(true, 88, tex),
+    garden(true, 99, tex),
   ];
-  for (let i = 0; i < 48; i++) {
-    const shelter = SHELTERS[i]?.position;
-    const a = i * 2.4,
-      r = i < 21 ? 17 + rand() * 25 : rand() * 41;
-    const x = shelter?.x ?? Math.cos(a) * r,
-      z = shelter?.z ?? Math.sin(a) * r;
-    const y = shelter ? shelter.y - 1.37 : i < 21 ? -6 - rand() * 34 : -44.46;
-    const group = new T.Group();
-    const rocks = new Part();
-    for (let j = 0; j < 5; j++) {
-      const ht = (45 + y) * 0.5;
-      rocks.rock(
-        y < -20 ? 0x35365d : 0x3d6464,
-        [(rand() - 0.5) * 3, -ht - rand() * 3, (rand() - 0.5) * 3],
-        [2.7, ht + 1.1, 2.8],
-        [0.036, a + j, 0.058],
-        1,
-      );
+  for (let i = 0; i < terrain.length; i++) {
+    const { x, y, z, radius } = terrain[i];
+    const a = i * 2.4;
+    const group = new T.Group(),
+      rocks = new Part();
+    const h = 45 + y;
+    const color = (dy: number) =>
+      y + dy < -19
+        ? [0x26335a, 0x453c70, 0x1c4163][Math.floor(rand() * 3)]
+        : [0x327074, 0x356164, 0x64867b, 0x467878][Math.floor(rand() * 4)];
+    rocks.pole(color(-h / 2), [0, -h - 0.8, 0], [0, -1.15, 0], radius * 0.9, radius * 0.79, 9);
+    for (let y0 = -0.7; y0 > -h - 2; y0 -= 1.47 + rand() * 1.4) {
+      const r = radius * (0.82 + rand() * 0.22);
+      stone(rocks, color(y0), [0, y0 - 0.53, 0], [r, 1.93, r], rand() * 6);
+      for (let j = 0; j < 5; j++) {
+        const angle = j * 1.25 + rand();
+        const dx = Math.cos(angle) * r * 0.79,
+          dz = Math.sin(angle) * r * 0.79;
+        stone(
+          rocks,
+          color(y0),
+          [dx, y0 - 1.3, dz],
+          [0.53 + rand() * 0.52, 1.48 + rand(), 0.77],
+          angle,
+          1,
+        );
+        const colony = rand() * 0.56 + 0.27;
+        if (rand() < 0.29)
+          for (let shelf = 0; shelf < 3; shelf++) {
+            const pale = y + y0 < -19;
+            stone(
+              rocks,
+              pale ? (shelf % 2 ? 0x7159ba : 0x2acccf) : shelf % 2 ? 0xb15e33 : 0xdc8054,
+              [dx * 1.29, y0 - shelf * 0.14, dz * 1.29],
+              [colony - 0.08 * shelf, 0.057, colony * 0.82],
+              angle + 0.11 * shelf,
+            );
+          }
+      }
     }
-    rocks.rock(
-      y < -20 ? 0x32425d : 0x4a8075,
-      [0, -1.17, 0],
-      [3.42, 1.51, 3.23],
-      [0, a, 0.04],
-      1,
+    stone(
+      rocks,
+      y < -20 ? 0x32425d : 0x488075,
+      [0, -0.81, 0],
+      [radius * 1.02, 1.24, radius * 1.08],
+      a,
+      6,
     );
     const plants = gardens[(y < -20 ? 2 : 0) + (i % 2)].clone();
     plants.rotation.y = a;
+    plants.scale.setScalar(radius / 3.1);
     const lod = new T.LOD();
     lod.addLevel(plants, 0);
     lod.addLevel(new T.Group(), 23);
-    group.add(rocks.build(), lod);
+    const mesh = rocks.build();
+    mesh.material.dispose();
+    mesh.material = rockMaterial;
+    mesh.receiveShadow = mesh.castShadow = true;
+    group.add(mesh, lod);
     group.position.set(x, y, z);
     root.add(group);
   }
@@ -281,9 +186,7 @@ export class Drifts {
     function cloud(rain: boolean) {
       const g = new T.BufferGeometry().setFromPoints(
         Array.from({ length: 2100 }, () =>
-          vec(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(
-            rain ? 23 : 39,
-          ),
+          vec(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(rain ? 23 : 39),
         ),
       );
       const m = new T.ShaderMaterial({
@@ -292,17 +195,17 @@ export class Drifts {
         depthWrite: false,
         vertexShader: `uniform float t; void main(){
      vec3 p=position;
-     p.y=mod(p.y+t*${rain ? "-11." : ".18"},${rain ? "23." : "39."})-${rain ? "11.5" : "19.5"};
+     p.y=mod(p.y+t*${rain ? '-11.' : '.18'},${rain ? '23.' : '39.'})-${rain ? '11.5' : '19.5'};
      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
-     gl_PointSize=clamp(${rain ? "76." : "15."}/-mv.z,1.,${rain ? "25." : "4."});}`,
-        fragmentShader: `void main(){vec2 uv=gl_PointCoord-.5;${rain ? "uv.x=uv.x*9.+uv.y;" : ""}
+     gl_PointSize=clamp(${rain ? '76.' : '15.'}/-mv.z,1.,${rain ? '25.' : '4.'});}`,
+        fragmentShader: `void main(){vec2 uv=gl_PointCoord-.5;${rain ? 'uv.x=uv.x*9.+uv.y;' : ''}
      gl_FragColor=vec4(.76,.98,1.,.54*(1.-smoothstep(.1,.5,length(uv))));}`,
       });
       return new T.Points(g, m);
     }
     this.rain = cloud(true);
     this.motes = cloud(false);
-    const g = new T.BufferGeometry().setAttribute("position", this.pos);
+    const g = new T.BufferGeometry().setAttribute('position', this.pos);
     this.bubbles = new T.Points(
       g,
       new T.ShaderMaterial({
@@ -342,7 +245,7 @@ export class Drifts {
     this.bubbles.visible = diver.root.visible;
     const cloud = under ? this.motes : this.rain;
     cloud.position.copy(cam);
-    cloud.geometry.setDrawRange(0, [500, 1200, 2100][quality]);
+    cloud.geometry.setDrawRange(0, (rain && !under ? [1350, 1750, 2100] : [500, 1200, 2100])[quality]);
     (cloud.material as T.ShaderMaterial).uniforms.t.value = t;
     if (!diver.root.visible) return;
     this.timer -= dt;
@@ -352,8 +255,7 @@ export class Drifts {
     }
     for (let i = 0; i < 160; i++) {
       this.lives[i] -= dt;
-      if (this.lives[i] <= 0 || this.pos.getY(i) > -0.06)
-        this.pos.setY(i, -500);
+      if (this.lives[i] <= 0 || this.pos.getY(i) > -0.06) this.pos.setY(i, -500);
       else {
         this.pos.setY(i, this.pos.getY(i) + dt * (0.74 + (i % 7) * 0.09));
         this.pos.setX(i, this.pos.getX(i) + Math.sin(t * 3 + i) * dt * 0.17);

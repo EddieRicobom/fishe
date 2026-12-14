@@ -6,7 +6,10 @@ import { fishMaterial } from './fish-material';
 export { updateFishTime } from './fish-material';
 
 const sardine = species[0].visual;
-const catalog = new Map([...species.map(item => [item.id, item.visual] as const), ...Object.entries(predatorVisuals)]);
+const catalog = new Map([
+  ...species.map((item) => [item.id, item.visual] as const),
+  ...Object.entries(predatorVisuals),
+]);
 
 export function makeFish(id: string, model?: () => THREE.Object3D): THREE.Object3D {
   if (model) return model();
@@ -49,16 +52,18 @@ export function makeSchool(): { object: THREE.Object3D; update: (t: number, dt: 
     return state / 4294967296;
   };
   const shoal = Array.from({ length: schoolSize }, () => ({
-    p: new THREE.Vector3((random() - .5) * 4.8, (random() - .5) * 1.6, (random() - .5) * 2.9),
-    v: new THREE.Vector3(1.4 + random() * .46, (random() - .5) * .16, (random() - .5) * .34),
+    p: new THREE.Vector3((random() - 0.5) * 4.8, (random() - 0.5) * 1.6, (random() - 0.5) * 2.9),
+    v: new THREE.Vector3(1.4 + random() * 0.46, (random() - 0.5) * 0.16, (random() - 0.5) * 0.34),
     acceleration: new THREE.Vector3(),
-    scale: .25 + random() * .12,
+    scale: 0.25 + random() * 0.12,
   }));
 
   function update(t: number, dt: number): void {
-    dt = Math.min(dt, .05);
-    center.set(2.7 * Math.sin(t * .29), .50 * Math.sin(t * .8), 2.2 * Math.cos(t * .29));
-    forward.set(2.7 * Math.cos(t * .29), .35 * Math.cos(t * .8), -2.2 * Math.sin(t * .29)).normalize();
+    dt = Math.min(dt, 0.05);
+    center.set(2.7 * Math.sin(t * 0.29), 0.5 * Math.sin(t * 0.8), 2.2 * Math.cos(t * 0.29));
+    forward
+      .set(2.7 * Math.cos(t * 0.29), 0.35 * Math.cos(t * 0.8), -2.2 * Math.sin(t * 0.29))
+      .normalize();
     for (const fish of shoal) {
       alignment.set(0, 0, 0);
       cohesion.set(0, 0, 0);
@@ -72,18 +77,19 @@ export function makeSchool(): { object: THREE.Object3D; update: (t: number, dt: 
         neighbors++;
         alignment.add(other.v);
         cohesion.add(other.p);
-        if (distance < .46) separation.addScaledVector(delta, -(.46 - distance) / Math.max(distance, .043));
+        if (distance < 0.46)
+          separation.addScaledVector(delta, -(0.46 - distance) / Math.max(distance, 0.043));
       }
-      fish.acceleration.subVectors(center, fish.p).multiplyScalar(.74).addScaledVector(forward, .8);
-      fish.acceleration.y -= fish.p.y * .78;
+      fish.acceleration.subVectors(center, fish.p).multiplyScalar(0.74).addScaledVector(forward, 0.8);
+      fish.acceleration.y -= fish.p.y * 0.78;
       if (neighbors > 0) {
-        fish.acceleration.addScaledVector(alignment.multiplyScalar(1 / neighbors).sub(fish.v), .83);
-        fish.acceleration.addScaledVector(cohesion.multiplyScalar(1 / neighbors).sub(fish.p), .46);
-        fish.acceleration.addScaledVector(separation, .92);
+        fish.acceleration.addScaledVector(alignment.multiplyScalar(1 / neighbors).sub(fish.v), 0.83);
+        fish.acceleration.addScaledVector(cohesion.multiplyScalar(1 / neighbors).sub(fish.p), 0.46);
+        fish.acceleration.addScaledVector(separation, 0.92);
       }
     }
     for (const [i, fish] of shoal.entries()) {
-      fish.v.addScaledVector(fish.acceleration, dt).clampLength(.51, 2.1);
+      fish.v.addScaledVector(fish.acceleration, dt).clampLength(0.51, 2.1);
       fish.p.addScaledVector(fish.v, dt);
       transform.position.copy(fish.p);
       transform.quaternion.setFromUnitVectors(heading, delta.copy(fish.v).normalize());

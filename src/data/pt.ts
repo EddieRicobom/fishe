@@ -22,12 +22,9 @@ export const pt = {
   motion: 'Reduzir movimento',
   options: { auto: 'Automática', low: 'Baixa', medium: 'Média', high: 'Alta' },
   thanks: 'Uma aventura original de exploração marinha.',
-  made: 'Construído com Three.js, TypeScript e Web Audio. Ilustração de abertura criada com OpenAI. Tipografia Fraunces e Nunito Sans. Ícones Lucide.',
+  made: 'Construído com Three.js, TypeScript e Web Audio. Arte de abertura, costa e textura do recife criadas com OpenAI. Tipografia Fraunces e Nunito Sans. Ícones Lucide.',
   help: [
-    [
-      'Na estação',
-      'Confira as encomendas. Escolha a isca no cais, o horário no cais e parta em expedição.',
-    ],
+    ['Na estação', 'Confira as encomendas. Escolha a isca e o horário no cais e parta em expedição.'],
     [
       'No barco',
       'Clique ou pressione Espaço para lançar e fisgar. Segure para recolher, solte para aliviar. Mantenha o marcador na faixa verde.',

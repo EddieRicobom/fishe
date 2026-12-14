@@ -253,7 +253,7 @@ on('keydown', (e) => {
     }
     return;
   }
-  if (page || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (page || (e.ctrlKey && e.code !== 'ControlLeft') || e.metaKey || e.altKey) return;
   if (!playing) {
     if (e.code === 'Enter' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
       audio.unlock(game.state.settings.masterVolume);
