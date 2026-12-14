@@ -1,0 +1,49 @@
+.hud{position:absolute;inset:0;font-variant-numeric:tabular-nums;pointer-events:none;font-weight:770}
+.hud button{pointer-events:auto}
+.hud-row{gap:12px}
+.topline{position:absolute;top:4vh;left:2.5vw;right:2.5vw;justify-content:space-between}
+.glass,.routes button,#lock span,#signal,#shelter,#instruction,#threat{background:#042738dc;box-shadow:0 6px 20px #0118252b;border:var(--stroke);border-radius:19px}
+.area,.pill,.bait,.hud button:not(.small),.guide,.kit>div{display:flex;align-items:center;gap:12px}
+.area{padding:11px 20px}.area>svg{width:32px;height:32px;color:var(--mint)}
+.area strong{font:700 22px var(--serif)}.subtitle{font-size:13px;color:#bbdbdf}
+.pill{border-radius:24px;padding:11px 18px}
+.pill svg,.bait svg{color:var(--amber)}
+.fishing{position:absolute;bottom:5vh;left:50%;transform:translateX(-50%);width:clamp(400px,32vw,560px);text-align:center;padding:20px 24px 25px}
+.fishing p{margin:9px 0 16px;line-height:1.4;font-size:15px;color:#d8ebec}
+.bait{justify-content:center;color:var(--amber)}
+.hud button:not(.small){padding:13px 19px;justify-content:center}
+.hud #rod{width:100%;border-radius:30px;font-size:18px}
+#rod[data-phase=bite]{background:#81ffcd;box-shadow:0 0 30px #61ebb383}
+.routes{position:absolute;right:2.5vw;bottom:5vh;align-items:stretch;flex-direction:column}
+.routes button{border-radius:28px}
+.routes button:hover{background:#1b6170}
+kbd{border:1px solid #b7ede061;background:#acc8df20;padding:3px 7px;font:800 12px 'Nunito Sans Variable';border-radius:7px;display:inline-flex;min-width:24px;justify-content:center}
+.gold kbd{border-color:#08253355;background:#08253311}
+.gauge{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px}
+.gauge b{margin-left:auto}
+.track{height:7px;border-radius:12px;width:100%;background:#93b3c336;position:relative}
+.track i{display:block;height:100%;border-radius:12px;background:var(--mint)}
+#tug{padding:8px 0}
+#tug .gauge{margin-top:10px}
+.tension{height:18px;background:linear-gradient(90deg,#627688,#e59c5d 74%,#ff574f)}
+.tension i{position:absolute;top:0;border-radius:4px;background:#42cdaa}
+#needle{position:absolute;top:-4px;height:26px;width:6px;border-radius:4px;background:white;box-shadow:0 0 4px #041f29}
+.vitals,.kit,.guide{position:absolute;bottom:4vh;font-size:14px}
+.vitals,.kit{display:grid;gap:12px;width:228px;padding:18px}
+.vitals{left:2.5vw}.kit{right:2.5vw}
+.hp i{background:#ff8172}.energy i{background:var(--amber)}
+.kit b{color:var(--mint);font-size:12px;margin-left:auto}.kit>div{gap:6px}
+.guide{left:50%;transform:translateX(-50%);padding:11px 18px;white-space:nowrap;gap:7px;border-radius:28px}
+.guide kbd:not(:first-child){margin-left:10px}
+#lock,#crosshair,#lock span,#signal,#shelter,#instruction,#threat{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+#lock{width:48px;height:48px;border:2px solid var(--mint);border-radius:50%;box-shadow:0 0 8px #08283677}
+#lock.loading{border-color:var(--amber);border-style:dotted}
+#lock span,#signal,#shelter{padding:4px 10px;font-size:13px;color:var(--mint)}
+#lock span{top:-20px;left:50%}
+#signal{color:var(--amber)}
+#crosshair{left:50%;top:50%;width:7px;height:7px;background:#fff;border-radius:50%;box-shadow:0 0 4px #002439}
+#instruction,#threat{left:50%;padding:9px 17px}
+#instruction{bottom:14%;color:var(--cream)}
+#threat{top:9%;background:#972d24}
+#instruction:empty,#threat:empty{display:none}
+.diving{cursor:crosshair}
