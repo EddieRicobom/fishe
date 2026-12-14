@@ -111,12 +111,6 @@
     animation: none;
   }
 }
-#biteTime {
-  margin-left: 0.55em;
-  color: var(--mint);
-  font-weight: 900;
-  white-space: nowrap;
-}
 .hud #rod.reeling {
   background: var(--mint);
   color: var(--ink);
@@ -172,53 +166,205 @@ kbd {
   border-radius: 12px;
   background: var(--mint);
 }
+/* Keep the moving target and the catch readout on the same sight line. */
+#floatHud {
+  --rail: clamp(126px, 20vh, 200px);
+  --offset: clamp(64px, 6vw, 100px);
+  --limit: 110px;
+  position: absolute;
+  left: clamp(
+    calc(var(--safe-left) + 46px),
+    calc(var(--bob-x) - var(--offset)),
+    calc(100% - var(--safe-right) - 46px)
+  );
+  top: clamp(
+    calc(var(--safe-top) + 92px + var(--rail) / 2),
+    calc(var(--bob-y) - 26px),
+    calc(100% - var(--limit) - var(--rail) / 2)
+  );
+  transform: translate(-50%, -50%);
+  width: 88px;
+  z-index: 2;
+  pointer-events: none;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  filter: drop-shadow(0 3px 5px #00192766);
+}
+#floatHud[hidden],
+#floatHud [hidden] {
+  display: none;
+}
+#biteCue,
+#rodAdvice {
+  background: #062938;
+  border: 1px solid var(--accent, var(--amber));
+  color: var(--accent, var(--amber));
+  border-radius: 18px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+#biteCue {
+  overflow: hidden;
+  padding: 7px 10px 10px;
+  position: relative;
+}
+#biteCue strong {
+  font-size: 17px;
+}
+#biteTime {
+  display: block;
+  color: var(--paper);
+}
+#biteCue::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+  width: var(--remaining);
+  background: var(--amber);
+}
 #tug {
-  padding: 5px 0;
-  --rod-status: var(--mint);
+  --accent: var(--mint);
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 5px;
 }
 #tug[data-zone='low'] {
-  --rod-status: var(--amber);
+  --accent: #ffdaa4;
 }
 #tug[data-zone='high'] {
-  --rod-status: #ff9d86;
+  --accent: #ff977c;
 }
-#tug .gauge {
-  margin-top: 7px;
+#tug[data-zone='perfect'] {
+  --accent: #ffda73;
 }
-#tensionNum,
-#rodAdvice {
-  color: var(--rod-status);
+#progressTrack {
+  width: 54px;
+  height: 54px;
+  padding: 4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint) var(--landed, 0%), #35606d 0);
+  box-shadow: 0 0 0 2px #062938;
 }
-.rod-readout {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 1px 8px;
-  margin-top: 5px;
-  text-align: left;
-  font-size: 12px;
+#progressTrack span {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  height: 100%;
+  border-radius: 50%;
+  background: #062938;
+  line-height: 1.05;
 }
-#rodRange {
-  color: #bbdbdf;
+#progressTrack svg {
+  width: 19px;
+  height: 17px;
+  color: var(--accent);
 }
-.tension {
-  height: 14px;
-  background: linear-gradient(90deg, #4c6271, #835d4a 74%, #9f3f37);
+#tensionTrack {
+  position: relative;
+  height: var(--rail);
+  width: 26px;
+  border: 4px solid #062938;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px #e3fffaac;
+  background:
+    repeating-linear-gradient(0deg, #ffffff4d 0 1px, transparent 1px 10%) left / 5px 100% no-repeat,
+    linear-gradient(0deg, #347585, #183f51 40%, #613d39 78%, #ff603e);
 }
-.tension i {
+#safe {
   position: absolute;
-  top: 0;
-  background: repeating-linear-gradient(135deg, #2ea888 0 5px, #46bb9b 5px 9px);
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(135deg, #28b78f 0 5px, #35c7a0 5px 10px);
+  box-shadow: 0 0 8px #5fffd382;
+  outline: 1px solid #baffed;
+  border-radius: 3px;
+}
+#safe::after {
+  content: '';
+  position: absolute;
+  inset: var(--perfect-inset) 0;
+  background: var(--amber);
+  border-block: 1px solid #fff0b6;
 }
 #needle {
   position: absolute;
-  top: -3px;
-  height: 20px;
-  width: 5px;
-  transform: translateX(-50%);
-  border-radius: 2px;
+  width: calc(100% + 18px);
+  height: 5px;
+  left: -9px;
+  transform: translateY(50%);
+  border-radius: 5px;
   background: white;
-  box-shadow: 0 0 0 1px #041f29;
+  box-shadow:
+    0 0 0 2px #052633,
+    0 2px 5px #00182288;
+}
+#needle::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -3px;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  background: var(--accent);
+  border: 2px solid #052633;
+  border-radius: 3px;
+}
+#tug[data-zone='perfect'] #progressTrack {
+  background: conic-gradient(var(--amber) var(--landed, 0%), #35606d 0);
+  box-shadow:
+    0 0 0 2px #062938,
+    0 0 16px #ffd052d9;
+}
+#tug[data-zone='high'] #tensionTrack {
+  box-shadow: 0 0 0 2px #ff775d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) #tug[data-zone='perfect'] #rodAdvice,
+  body:not(.reduced-motion) #biteCue:not([hidden]) {
+    animation: rod-hit 0.24s ease-out;
+  }
+}
+@keyframes rod-hit {
+  50% {
+    transform: scale(1.1);
+  }
+}
+@media (orientation: portrait) {
+  #floatHud {
+    --rail: clamp(90px, 16vh, 150px);
+    --limit: 265px;
+    --offset: 54px;
+  }
+  .hud .fishing:has(#rod[data-phase='reeling']) .bait {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  #floatHud {
+    --rail: clamp(84px, 28vh, 136px);
+    --limit: 60px;
+    --offset: 52px;
+    font-size: 12px;
+  }
+  #progressTrack {
+    width: 44px;
+    height: 44px;
+    padding: 3px;
+  }
+  #progressTrack svg {
+    height: 13px;
+  }
+  #tug {
+    gap: 4px;
+  }
+  #tensionTrack {
+    width: 23px;
+  }
 }
 .vitals,
 .kit,
@@ -303,16 +449,16 @@ kbd {
 }
 #crosshair::before {
   content: '';
-  position:absolute;
-  inset:-8px;
-  background:conic-gradient(#ffda88 var(--charge,1turn),#00192f66 0);
-  border-radius:50%;
-  mask:radial-gradient(closest-side,transparent 77%,black 82%);
+  position: absolute;
+  inset: -8px;
+  background: conic-gradient(#ffda88 var(--charge, 1turn), #00192f66 0);
+  border-radius: 50%;
+  mask: radial-gradient(closest-side, transparent 77%, black 82%);
 }
-#crosshair[data-tool="net"]::before {
-  inset:-12px;
-  background:conic-gradient(#7dffe7 var(--charge,1turn),#00192f66 0);
-  mask:radial-gradient(closest-side,transparent 82%,black 87%);
+#crosshair[data-tool='net']::before {
+  inset: -12px;
+  background: conic-gradient(#7dffe7 var(--charge, 1turn), #00192f66 0);
+  mask: radial-gradient(closest-side, transparent 82%, black 87%);
 }
 #crosshair {
   left: 50%;
@@ -683,18 +829,6 @@ kbd {
   }
   .touch .bait {
     font-size: 11px;
-  }
-  .touch .hud #tug {
-    padding: 1px 0;
-  }
-  .touch .hud #tug .gauge {
-    font-size: 11px;
-    margin-top: 4px;
-    gap: 4px;
-  }
-  .touch .rod-readout {
-    margin-top: 3px;
-    font-size: 10px;
   }
   .touch .fishing p {
     margin: 4px;

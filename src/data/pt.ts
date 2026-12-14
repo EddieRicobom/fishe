@@ -3,7 +3,7 @@ import type { ControlAction, BossPhase } from '../core/types';
 
 export const pt = {
   title: 'Fishe',
-  version: 'v0.6.0',
+  version: 'v0.6.1',
   start: 'Novo jogo',
   resume: 'Continuar',
   settings: 'Configurações',
@@ -82,7 +82,7 @@ export const pt = {
     ],
     [
       'No barco',
-      `Clique ou pressione ${keyName(b.rod)} para lançar e fisgar. Segure para recolher, solte para aliviar. Mantenha o marcador na faixa verde.`,
+      `Clique ou pressione ${keyName(b.rod)} para lançar e fisgar. Segure para recolher, solte para aliviar. Mantenha o marcador na faixa verde ao lado da boia. No centro dourado, a captura avança mais rápido.`,
     ],
     [
       'No mergulho',
@@ -138,7 +138,7 @@ export const pt = {
     idle: ['Lançar a linha', ''],
     waiting: ['Aguardando a mordida…', 'Observe a boia e espere o sinal.'],
     bite: ['Fisgar agora!', ''],
-    reeling: ['Recolher a linha', 'Segure para recolher. Solte para aliviar.'],
+    reeling: ['Recolher a linha', 'Segure para subir. Solte para descer. Mire no dourado!'],
     landed: ['Pescar de novo', 'Captura na bolsa. Continue ou volte ao cais.'],
     lost: ['Tentar de novo', 'O peixe escapou. Lance a linha novamente.'],
   },
@@ -146,9 +146,17 @@ export const pt = {
   rodStrike: (key?: string) =>
     key ? `Mordeu! Clique ou pressione ${key}.` : 'Mordeu! Toque para fisgar.',
   rodAdvice: {
-    low: 'Linha frouxa · segure',
-    safe: 'Tensão ideal',
-    high: 'Tensão alta · solte',
+    low: 'Segure',
+    safe: 'No verde',
+    perfect: 'Perfeito!',
+    high: 'Solte!',
+  },
+  rodBiteNow: 'Fisgue!',
+  rodTension: {
+    low: 'Linha frouxa. Segure para recolher.',
+    safe: 'Tensão ideal.',
+    perfect: 'Centro dourado. Captura acelerada.',
+    high: 'Tensão alta. Solte para aliviar.',
   },
   rodRange: (min: number, max: number) => `Faixa segura ${min}–${max}%`,
   tension: 'Tensão da linha',
