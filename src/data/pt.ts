@@ -3,7 +3,7 @@ import type { ControlAction, BossPhase } from '../core/types';
 
 export const pt = {
   title: 'Fishe',
-  version: 'v0.4.0',
+  version: 'v0.5.0',
   start: 'Novo jogo',
   resume: 'Continuar',
   settings: 'Configurações',
