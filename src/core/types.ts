@@ -7,10 +7,10 @@ export type SceneId = 'hub' | 'boat' | 'dive';
 export type Weather = 'clear' | 'rain';
 export type TimeOfDay = 'day' | 'night';
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
-export type BiomeId = 'reef' | 'twilight';
+export type BiomeId = 'reef' | 'twilight' | 'kelp' | 'vents' | 'abyss';
 export type Weapon = 'harpoon' | 'net';
 export type CatchMethod = Weapon | 'rod';
-export type PredatorKind = 'territorial' | 'ambush';
+export type PredatorKind = 'territorial' | 'ambush' | 'stalker';
 export type PredatorPhase = 'patrol' | 'detect' | 'windup' | 'chase' | 'bite' | 'retreat';
 export type EquipmentId = 'tank' | 'fins' | 'harpoon' | 'net' | 'lamp' | 'bag';
 export type FacilityId = 'aquarium' | 'workshop' | 'market' | 'research';
@@ -109,6 +109,7 @@ export interface RodState {
 
 export interface ExpeditionState {
   seed: number;
+  depthLimit: number;
   clock: number;
   diveClock: number;
   hour: number;

@@ -2,8 +2,19 @@ import { text } from '../data/game-text';
 import type { BiomeId, Vec3 } from './types';
 
 export const DIVE_RADIUS = 42;
-export const SEAFLOOR_DEPTH = 44;
 export const DEEP_DEPTH = 20;
+export const KELP_DEPTH = 44;
+export const VENTS_DEPTH = 62;
+export const ABYSS_DEPTH = 80;
+export const SEAFLOOR_DEPTH = 100;
+export const BIOME_ORDER = [
+  'reef',
+  'twilight',
+  'kelp',
+  'vents',
+  'abyss',
+] as const satisfies readonly BiomeId[];
+export const BIOME_DEPTHS = [0, DEEP_DEPTH, KELP_DEPTH, VENTS_DEPTH, ABYSS_DEPTH] as const;
 export const DIVE_ENTRY: Vec3 = { x: 0, y: -1.7, z: 0 };
 export const SHELTERS = [
   { name: text.reefKelp, position: { x: -6, y: -7, z: -12 }, radius: 2.6 },
@@ -34,7 +45,12 @@ export function keepInWater(v: Vec3, depth: number, radius = DIVE_RADIUS): Vec3 
   return { x: v.x * multiplier, y: clamp(v.y, -depth, -0.25), z: v.z * multiplier };
 }
 
-export const biomeAt = (depth: number): BiomeId => (depth >= DEEP_DEPTH ? 'twilight' : 'reef');
+export function biomeAt(depth: number): BiomeId {
+  for (let i = BIOME_DEPTHS.length - 1; i > 0; i--) {
+    if (depth >= BIOME_DEPTHS[i]) return BIOME_ORDER[i];
+  }
+  return 'reef';
+}
 export const isNight = (hour: number) => hour < 6 || hour >= 18;
 
 export class Random {

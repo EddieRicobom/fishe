@@ -15,7 +15,7 @@ import {
 import { pt as t } from '../data/pt';
 import type { Game } from '../core/game';
 import { SPECIES } from '../core/fish';
-import { distance, biomeAt, SHELTERS } from '../core/world';
+import { distance, biomeAt, SEAFLOOR_DEPTH, SHELTERS } from '../core/world';
 import { BAITS, WEATHER, BIOMES } from '../data/progression';
 import type { World } from '../render/renderer';
 import { icon, small } from './menu';
@@ -158,7 +158,7 @@ export function updateHud(game: Game, world: World) {
     'instruction',
     p.concealed
       ? t.hidden
-      : !stats.deepUnlocked && depth > 19
+      : stats.maxDepth < SEAFLOOR_DEPTH && depth > stats.maxDepth - 0.8
         ? t.limit
         : exp.clock - Number((el('instruction').dataset.start ??= String(exp.clock))) < 7
           ? t.firstDive

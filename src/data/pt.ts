@@ -24,7 +24,10 @@ export const pt = {
   thanks: 'Uma aventura original de exploração marinha.',
   made: 'Construído com Three.js, TypeScript e Web Audio. Arte de abertura, costa e textura do recife criadas com OpenAI. Tipografia Fraunces e Nunito Sans. Ícones Lucide.',
   help: [
-    ['Na estação', 'Confira as encomendas. Escolha a isca e o horário no cais e parta em expedição.'],
+    [
+      'Na estação',
+      'Confira as encomendas. Escolha a isca e o horário no cais e parta em expedição.',
+    ],
     [
       'No barco',
       'Clique ou pressione Espaço para lançar e fisgar. Segure para recolher, solte para aliviar. Mantenha o marcador na faixa verde.',
@@ -67,9 +70,13 @@ export const pt = {
   hide: 'Abrigo',
   hidden: 'Em abrigo',
   danger: 'Perigo',
-  limit: 'Limite da licença · Melhore a estação',
+  limit: 'Limite da licença · Confira os requisitos na estação',
   low: 'Pouco ar! Segure Espaço para subir.',
-  predators: { territorial: 'Tubarão-de-crista', ambush: 'Moreia-da-fenda' },
+  predators: {
+    territorial: 'Tubarão-de-crista',
+    ambush: 'Moreia-da-fenda',
+    stalker: 'Barracuda-fantasma',
+  },
   attack: 'Esquive agora!',
   dodge: 'Esquiva',
   lure: 'Isca',

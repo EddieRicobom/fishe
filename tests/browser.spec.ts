@@ -43,7 +43,7 @@ for (const [width, height] of [
     await page.locator('[data-tab="workshop"]').click();
     await expect(page.locator('[data-id="tank"]')).toBeVisible();
     await page.locator('[data-tab="catalog"]').click();
-    await expect(page.locator('.hub-content article')).toHaveCount(18);
+    await expect(page.locator('.hub-content article')).toHaveCount(81);
     await page.getByRole('button', { name: 'Partir em expedição' }).click();
     await expect(page.getByTestId('hud')).toBeVisible();
     await expect(page.locator('#rod')).toHaveAttribute('data-phase', 'idle');

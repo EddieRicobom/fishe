@@ -1,4 +1,5 @@
 import type { BaitId, BiomeId, EquipmentId, FacilityId, Weather } from '../core/types';
+import { ABYSS_DEPTH, DEEP_DEPTH, KELP_DEPTH, VENTS_DEPTH } from '../core/world';
 
 export const BIOMES: Record<BiomeId, { name: string; description: string; depth: number }> = {
   reef: {
@@ -9,11 +10,33 @@ export const BIOMES: Record<BiomeId, { name: string; description: string; depth:
   twilight: {
     name: 'Zona Crepuscular',
     description: 'Uma encosta escura onde a água aberta dá lugar à bioluminescência.',
-    depth: 20,
+    depth: DEEP_DEPTH,
+  },
+  kelp: {
+    name: 'Floresta de Algas',
+    description: 'Colunas de algas profundas abrigam peixes entre as folhas e a rocha.',
+    depth: KELP_DEPTH,
+  },
+  vents: {
+    name: 'Fontes Hidrotermais',
+    description: 'Chaminés nas rochas abrigam animais adaptados à água aquecida.',
+    depth: VENTS_DEPTH,
+  },
+  abyss: {
+    name: 'Fossa Abissal',
+    description: 'Nas profundezas da fossa, pequenos clarões revelam o que vive no escuro.',
+    depth: ABYSS_DEPTH,
   },
 };
 
-export const WEATHER: Record<Weather, string> = { clear: 'Céu aberto', rain: 'Chuva costeira' };
+export const WEATHER: Record<Weather, string> = {
+  clear: 'Céu aberto',
+  rain: 'Chuva costeira',
+};
+
+export const TANK_AIR = [50, 90, 150] as const;
+export const FIN_SPEED = [3.1, 4.2, 5.1] as const;
+const finTier = (speed: number) => `Nado a ${String(speed).replace('.', ',')} m/s`;
 
 export type EquipmentDefinition = {
   name: string;
@@ -26,13 +49,13 @@ export const EQUIPMENT: Record<EquipmentId, EquipmentDefinition> = {
   tank: {
     name: 'Cilindro',
     description: 'Amplia a reserva de ar e prepara o mergulho profundo.',
-    tiers: ['45 un. de ar', '68 un. de ar', '94 un. de ar'],
+    tiers: [`${TANK_AIR[0]} un. de ar`, `${TANK_AIR[1]} un. de ar`, `${TANK_AIR[2]} un. de ar`],
     costs: [85, 170],
   },
   fins: {
     name: 'Nadadeiras',
     description: 'Dão mais velocidade e ajudam a recuperar o fôlego entre impulsos.',
-    tiers: ['Nado a 3,1 m/s', 'Nado a 3,6 m/s', 'Nado a 4,1 m/s'],
+    tiers: [finTier(FIN_SPEED[0]), finTier(FIN_SPEED[1]), finTier(FIN_SPEED[2])],
     costs: [75, 150],
   },
   harpoon: {
@@ -87,7 +110,8 @@ export const FACILITIES: Record<
   research: {
     name: 'Sala de Pesquisa',
     description: 'Equipe o laboratório para analisar água e sinais bioluminescentes.',
-    effect: 'Libera a isca luminosa e emite a licença profunda com Oficina, reputação 2 e cilindro II.',
+    effect:
+      'Libera a isca luminosa e emite licenças de mergulho conforme a reputação e o equipamento.',
     cost: 72,
   },
 };
@@ -181,4 +205,28 @@ export const ORDERS: OrderDefinition[] = [
   },
 ];
 
-export const DEPTH_REQUIREMENTS = 'Reputação 2, Oficina, Sala de Pesquisa e Cilindro II';
+export interface DiveLicense {
+  biome: Exclude<BiomeId, 'reef'>;
+  level: number;
+  equipment: readonly (readonly [EquipmentId, 2 | 3])[];
+  facilities?: readonly FacilityId[];
+}
+
+export const DIVE_LICENSES: readonly DiveLicense[] = [
+  {
+    biome: 'twilight',
+    level: 2,
+    equipment: [['tank', 2]],
+    facilities: ['workshop', 'research'],
+  },
+  {
+    biome: 'kelp',
+    level: 3,
+    equipment: [
+      ['tank', 3],
+      ['lamp', 2],
+    ],
+  },
+  { biome: 'vents', level: 4, equipment: [['lamp', 3]] },
+  { biome: 'abyss', level: 5, equipment: [['fins', 3]] },
+];

@@ -1,11 +1,13 @@
 import { hasGift } from './economy';
 import { avoidReef, blocksSight, terrain } from './terrain';
 import { text } from '../data/game-text';
-import { BAITS, DEPTH_REQUIREMENTS, EQUIPMENT, FACILITIES, ORDERS } from '../data/progression';
+import { BAITS, BIOMES, EQUIPMENT, FACILITIES, ORDERS } from '../data/progression';
 import { species, type Species } from '../data/species';
 import {
   baitReason,
   facilityReason,
+  licenseRequirements,
+  nextDiveLicense,
   orderReason,
   saleValue,
   satisfyingFish,
@@ -35,6 +37,7 @@ import type {
   TimeOfDay,
 } from './types';
 import {
+  BIOME_DEPTHS,
   DEEP_DEPTH,
   DIVE_ENTRY,
   Random,
@@ -83,7 +86,12 @@ export class Game {
     return [9, 21, 21, 9][this.state.trip % 4];
   }
   deepRequirements(): string {
-    return DEPTH_REQUIREMENTS;
+    const license = nextDiveLicense(this.state);
+    return license
+      ? licenseRequirements(this.state, license)
+          .map(({ label }) => label)
+          .join(', ')
+      : '';
   }
 
   save(): ActionResult {
@@ -119,12 +127,13 @@ export class Game {
       if (!progress.completed && this.state.trip > progress.deadline)
         progress.deadline = this.state.trip + order.duration;
     }
+    const attributes = this.stats();
     const player: PlayerState = {
       position: { ...DIVE_ENTRY },
       velocity: vector(),
       yaw: 0,
       pitch: 0,
-      air: this.stats().maxAir,
+      air: attributes.maxAir,
       health: 100,
       stamina: 100,
       weapon: 'harpoon',
@@ -136,6 +145,7 @@ export class Game {
     };
     this.state.expedition = {
       seed: (this.state.seed + Math.imul(this.state.trip, 2654435761)) >>> 0,
+      depthLimit: attributes.maxDepth,
       clock: 0,
       diveClock: 0,
       hour,
@@ -157,12 +167,12 @@ export class Game {
     if (!expedition || this.state.scene !== 'boat') return fail(text.diveRequiresBoat);
     const attributes = this.stats();
     if (expedition.predators.length === 0) {
-      expedition.fish = createFish(this.state, expedition, attributes.deepUnlocked);
-      expedition.predators = makePredators(attributes.deepUnlocked);
+      expedition.fish = createFish(this.state, expedition, attributes.maxDepth);
+      expedition.predators = makePredators(attributes.maxDepth);
       for (const fish of species) {
         if (
           fish.rarity >= 2 &&
-          (!fish.biome || attributes.deepUnlocked) &&
+          BIOME_DEPTHS[fish.biome] <= attributes.maxDepth &&
           conditionsMatch(fish, expedition)
         ) {
           this.state.sightings[fish.id] = (this.state.sightings[fish.id] ?? 0) + 1;
@@ -355,7 +365,7 @@ export class Game {
       expedition.fish = expedition.fish.filter((fish) =>
         conditionsMatch(SPECIES[fish.speciesId], expedition),
       );
-      expedition.fish.push(...createFish(this.state, expedition, this.stats().deepUnlocked, true));
+      expedition.fish.push(...createFish(this.state, expedition, expedition.depthLimit, true));
     }
     if (this.state.scene === 'boat') {
       if (rodTick(expedition, dt, Boolean(input.reel), this.emit) === 'landed') {
@@ -388,9 +398,12 @@ export class Game {
       attributes.speed * (sprint ? 1.78 : 1) * (1 - load * 0.25),
     );
     player.velocity = add(player.velocity, scale(sub(velocity, player.velocity), dt * momentum));
-    player.position = avoidReef(
-      keepInWater(add(player.position, scale(player.velocity, dt)), attributes.maxDepth),
-      0.36,
+    player.position = keepInWater(
+      avoidReef(
+        keepInWater(add(player.position, scale(player.velocity, dt)), attributes.maxDepth),
+        0.36,
+      ),
+      attributes.maxDepth,
     );
     player.concealed =
       !sprint &&
@@ -495,6 +508,7 @@ export class Game {
     }
     this.state.expedition = null;
     this.state.forecast = this.state.trip % 2 === 0 ? 'clear' : 'rain';
+    this.reportDepthUnlock(expedition.depthLimit);
   }
 
   private changeScene(scene: GameState['scene'], message: string) {
@@ -539,12 +553,12 @@ export class Game {
     if (this.state.scene !== 'hub') return fail(text.equipmentRequiresHub);
     const reason = upgradeReason(this.state, id);
     if (reason) return fail(reason);
-    const previouslyUnlocked = this.stats().deepUnlocked;
+    const previousDepth = this.stats().maxDepth;
     this.state.coins -= EQUIPMENT[id].costs[this.state.equipment[id] - 1];
     this.state.equipment[id]++;
     return this.purchase(
       text.equipmentUpgraded(EQUIPMENT[id].name, this.state.equipment[id]),
-      previouslyUnlocked,
+      previousDepth,
     );
   }
 
@@ -552,16 +566,22 @@ export class Game {
     if (this.state.scene !== 'hub') return fail(text.facilityRequiresHub);
     const reason = facilityReason(this.state, id);
     if (reason) return fail(reason);
-    const previouslyUnlocked = this.stats().deepUnlocked;
+    const previousDepth = this.stats().maxDepth;
     this.state.coins -= FACILITIES[id].cost;
     this.state.facilities[id]++;
-    return this.purchase(text.facilityUpgraded(FACILITIES[id].name), previouslyUnlocked);
+    return this.purchase(text.facilityUpgraded(FACILITIES[id].name), previousDepth);
   }
 
-  private purchase(message: string, previouslyUnlocked: boolean): ActionResult {
+  private purchase(message: string, previousDepth: number): ActionResult {
     this.save();
-    if (!previouslyUnlocked && this.stats().deepUnlocked) this.report('unlock', text.deepLicense);
+    this.reportDepthUnlock(previousDepth);
     return this.report('upgrade', message);
+  }
+
+  private reportDepthUnlock(previousDepth: number) {
+    const depth = this.stats().maxDepth;
+    if (depth > previousDepth)
+      this.report('unlock', text.depthLicense(BIOMES[biomeAt(depth)].name));
   }
 
   fulfillOrder(id: string): ActionResult {
@@ -575,13 +595,15 @@ export class Game {
         .map((fish) => fish.id),
     );
     this.state.inventory = this.state.inventory.filter((fish) => !matches.has(fish.id));
-    const previouslyUnlocked = this.stats().deepUnlocked;
+    const previousDepth = this.stats().maxDepth;
     this.state.orders[id].completed = true;
     this.state.coins += order.reward;
     this.state.xp += order.xp;
     this.save();
-    if (!previouslyUnlocked && this.stats().deepUnlocked) this.report('unlock', text.deepLicense);
-    return this.report('order', text.orderDelivered(order.npc, order.reward), { amount: order.reward });
+    this.reportDepthUnlock(previousDepth);
+    return this.report('order', text.orderDelivered(order.npc, order.reward), {
+      amount: order.reward,
+    });
   }
 
   sell(id: string): ActionResult {

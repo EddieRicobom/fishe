@@ -114,6 +114,7 @@
   color: #c0d7df;
   font-size: 13px;
   gap: 6px;
+  flex-wrap: wrap;
 }
 .hub-license svg {
   color: var(--amber);

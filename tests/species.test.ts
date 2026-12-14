@@ -19,8 +19,9 @@ describe('condições de campo', () => {
     const storage = memory(),
       game = new Game(storage, 622);
     // Fixture de licença e encontros anteriores. Só o posicionamento é isolado após o spawn.
-    game.state.xp = 150;
-    game.state.equipment.tank = 2;
+    game.state.xp = 300;
+    game.state.equipment.lamp = game.state.equipment.fins = 3;
+    game.state.equipment.tank = 3;
     game.state.equipment.harpoon = 2;
     game.state.facilities.workshop = game.state.facilities.research = 1;
     game.state.forecast = fish.weather === 'rain' ? 'rain' : 'clear';
@@ -51,7 +52,7 @@ describe('condições de campo', () => {
     expect(record.weight).toBeGreaterThanOrEqual(fish.weight[0]);
     expect(record.weight).toBeLessThanOrEqual(fish.weight[1]);
     expect(restored.state.expedition!.fish).toHaveLength(0);
-    if (fish.special?.gift === 'air') expect(restored.stats().maxAir).toBe(83);
+    if (fish.special?.gift === 'air') expect(restored.stats().maxAir).toBe(165);
     if (fish.special?.gift === 'agility') {
       restored.dodge();
       expect(restored.state.expedition!.player.dodgeCooldown).toBe(1);

@@ -11,6 +11,15 @@ import type {
 import { add, distance, heading, keepInWater, mix, normalize, scale, sub, vector } from './world';
 
 const ATTACK = {
+  stalker: {
+    name: text.stalker,
+    detect: 12,
+    windup: 1.6,
+    patrol: 1.8,
+    chase: 9.2,
+    reach: 1.65,
+    damage: 32,
+  },
   territorial: {
     name: text.shark,
     detect: 9.6,
@@ -20,10 +29,18 @@ const ATTACK = {
     reach: 1.55,
     damage: 25,
   },
-  ambush: { name: text.eel, detect: 6.6, windup: 0.95, patrol: 0.7, chase: 7.7, reach: 1.7, damage: 34 },
+  ambush: {
+    name: text.eel,
+    detect: 6.6,
+    windup: 0.95,
+    patrol: 0.7,
+    chase: 7.7,
+    reach: 1.7,
+    damage: 34,
+  },
 };
 
-export function makePredators(deep: boolean): PredatorEntity[] {
+export function makePredators(limit: number): PredatorEntity[] {
   function create(id: number, kind: PredatorKind, home: Vec3): PredatorEntity {
     return {
       id,
@@ -41,11 +58,14 @@ export function makePredators(deep: boolean): PredatorEntity[] {
     create(1001, 'territorial', { x: 4.8, y: -7.5, z: -15 }),
     create(1002, 'ambush', { x: -5.5, y: -13, z: -11.7 }),
   ];
-  if (deep)
+  if (limit >= 20)
     predators.push(
       create(1003, 'territorial', { x: 3, y: -30, z: -17 }),
       create(1004, 'ambush', { x: -8, y: -34, z: -10 }),
     );
+  for (const [index, y] of [-52, -71, -91].entries()) {
+    if (limit >= -y) predators.push(create(1005 + index, 'stalker', { x: 2, y, z: -11 }));
+  }
   return predators;
 }
 
@@ -69,6 +89,7 @@ export function updatePredators(
   for (const animal of expedition.predators) {
     const player = expedition.player;
     const config = ATTACK[animal.kind];
+    const stalker = animal.kind === 'stalker';
     const ambush = animal.kind === 'ambush';
     const playerGap = distance(animal.position, player.position);
     const loseInterest =
@@ -118,11 +139,25 @@ export function updatePredators(
       case 'windup':
         target = player.position;
         speed = ambush ? 0.02 : 0.45;
+        if (stalker) {
+          // Circle before committing to a straight run. A lateral dodge breaks the line.
+          const side = normalize(sub(player.position, animal.position));
+          target = add(animal.position, { x: -side.z * 3, y: 0, z: side.x * 3 });
+          speed = 2.8;
+          if (animal.timer <= 0) animal.yaw = heading(side);
+        }
         if (loseInterest) transition(animal, 'retreat', 2.8);
-        else if (animal.timer <= 0) transition(animal, 'chase', ambush ? 1.7 : 4.8);
+        else if (animal.timer <= 0)
+          transition(animal, 'chase', stalker ? 1.65 : ambush ? 1.7 : 4.8);
         break;
       case 'chase':
         target = player.position;
+        if (stalker)
+          target = add(animal.position, {
+            x: -Math.sin(animal.yaw) * 6,
+            y: player.position.y - animal.position.y,
+            z: -Math.cos(animal.yaw) * 6,
+          });
         speed = config.chase;
         if (loseInterest || animal.timer <= 0) transition(animal, 'retreat', 3.7);
         else if (playerGap <= config.reach) transition(animal, 'bite', ambush ? 0.11 : 0.2);
@@ -167,7 +202,9 @@ export function updatePredators(
       keepInWater(add(animal.position, scale(animal.velocity, dt)), maxDepth),
       0.38,
     );
-    const pointing = animal.phase === 'windup' ? offset : animal.velocity;
+    if (stalker && animal.phase === 'chase') continue;
+    const pointing =
+      animal.phase === 'windup' ? sub(player.position, animal.position) : animal.velocity;
     if (Math.abs(pointing.x) + Math.abs(pointing.z) > 0.06) animal.yaw = heading(pointing);
   }
 }

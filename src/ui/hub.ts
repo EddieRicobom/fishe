@@ -1,5 +1,7 @@
 import type { Game } from '../core/game';
+import { licenseRequirements, nextDiveLicense } from '../core/economy';
 import type { ActionResult, BaitId, CatchRecord, EquipmentId, FacilityId } from '../core/types';
+import { BIOME_ORDER } from '../core/world';
 import { species } from '../data/species';
 import { EQUIPMENT, FACILITIES, BAITS, ORDERS, WEATHER, BIOMES } from '../data/progression';
 import { HUB_TEXT as t } from '../data/hubText';
@@ -100,17 +102,21 @@ export class Hub {
         );
       case 'catalog':
         return (
-          `<div class="hub-tag">${Object.values(BIOMES)
-            .map((b, i) => {
-              const local = species.filter((f) => f.biome === i);
-              return b.name + ' ' + local.filter((f) => s.catalog[f.id]).length + '/' + local.length;
-            })
-            .join(' &nbsp; · &nbsp; ')}</div>` +
+          `<div class="hub-tag">${BIOME_ORDER.map((id, i) => {
+            const local = species.filter((f) => f.biome === i);
+            return (
+              BIOMES[id].name +
+              ' ' +
+              local.filter((f) => s.catalog[f.id]).length +
+              '/' +
+              local.length
+            );
+          }).join(' &nbsp; · &nbsp; ')}</div>` +
           species
             .map((f) => {
               const entry = s.catalog[f.id],
                 last = entry?.lastCatch;
-              const region = Object.values(BIOMES)[f.biome];
+              const region = BIOMES[BIOME_ORDER[f.biome]];
               const caption = `${region.name} · ${f.depth.join('–')} m · ${pt.levels[f.rarity]}`;
               const hint =
                 f.hint +
@@ -166,15 +172,17 @@ export class Hub {
     const scroll = reset ? 0 : (this.root.querySelector('.hub-content')?.scrollTop ?? 0);
     const s = this.game.state,
       stats = this.game.stats();
-    const requirements = [
-      stats.level >= 2,
-      s.facilities.workshop,
-      s.facilities.research,
-      s.equipment.tank >= 2,
-    ];
-    const progress = stats.deepUnlocked
-      ? `${icon(BadgeCheck)} ${t.license}`
-      : `${icon(LockKeyhole)} ${t.deep} &nbsp; ${requirements.map((ok, i) => `<span class="${ok ? 'met' : ''}">${ok ? '✓' : '○'} ${t.requirements[i]}</span>`).join(' ')}`;
+    const next = nextDiveLicense(s);
+    const progress =
+      `${icon(BadgeCheck)} ${t.license(Math.round(stats.maxDepth))}` +
+      (next
+        ? ` ${icon(LockKeyhole)} ${BIOMES[next.biome].name} · ${licenseRequirements(s, next)
+            .map(
+              ({ label, met }) =>
+                `<span class="${met ? 'met' : ''}">${met ? '✓' : '○'} ${label}</span>`,
+            )
+            .join(' ')}`
+        : '');
     this.root.innerHTML = `<div class="hub">
     <header class="hub-top"><div class="hub-brand">${icon(Waves)} ${pt.title}</div>
      <div class="hub-stats">

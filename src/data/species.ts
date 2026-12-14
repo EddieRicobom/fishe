@@ -1,8 +1,21 @@
+import { deepSpecies } from './deep-species';
+
 export type FishPattern =
   'silver' | 'bands' | 'spots' | 'marble' | 'stripe' | 'rings' | 'lights' | 'scales';
-export type FishShape = 'fusiform' | 'deep' | 'flat' | 'ribbon' | 'eel' | 'ray' | 'angler' | 'shark';
+export type FishShape =
+  'fusiform' | 'deep' | 'flat' | 'ribbon' | 'eel' | 'ray' | 'angler' | 'shark';
 export type FishBehavior =
-  'school' | 'dart' | 'hide' | 'graze' | 'curious' | 'hover' | 'wander' | 'glide';
+  | 'school'
+  | 'dart'
+  | 'hide'
+  | 'graze'
+  | 'curious'
+  | 'hover'
+  | 'wander'
+  | 'glide'
+  | 'ambush'
+  | 'spiral'
+  | 'migrate';
 
 export interface FishVisual {
   shape: FishShape;
@@ -307,7 +320,8 @@ export const species: Species[] = [
   {
     id: 'lanterna',
     name: 'Lanterna-de-jade',
-    description: 'Fileiras de pontos verdes marcam o ventre de um dos menores habitantes da penumbra.',
+    description:
+      'Fileiras de pontos verdes marcam o ventre de um dos menores habitantes da penumbra.',
     rarity: 0,
     biome: 1,
     depth: [20, 38],
@@ -360,7 +374,8 @@ export const species: Species[] = [
   {
     id: 'peixe-lua',
     name: 'Lua-escarlate',
-    description: 'O corpo em disco é impulsionado por duas nadadeiras altas, que batem em oposição.',
+    description:
+      'O corpo em disco é impulsionado por duas nadadeiras altas, que batem em oposição.',
     rarity: 2,
     biome: 1,
     depth: [21, 36],
@@ -522,9 +537,21 @@ export const species: Species[] = [
       glow: 1.45,
     },
   },
+  ...deepSpecies,
 ];
 
 export const predatorVisuals: Record<string, FishVisual> = {
+  'barracuda-ghost': {
+    shape: 'fusiform',
+    colors: ['#142937', '#4e899d', '#b8c4cd', '#5df3fe'],
+    pattern: 'bands',
+    height: 0.095,
+    width: 0.088,
+    tail: [0.158, 0.91],
+    fins: [0.142, 0.155],
+    swim: [0.08, 5.2],
+    glow: 0.42,
+  },
   shark: {
     shape: 'shark',
     colors: ['#263140', '#596a71', '#c7c9ba', '#37484d'],

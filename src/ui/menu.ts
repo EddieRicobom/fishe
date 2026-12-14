@@ -43,7 +43,7 @@ export function title(saved: boolean, volume: number) {
  ${button('controls', t.controls, Gamepad2)}
  ${button('settings', t.settings, Settings2)}
  </div></div>
- <footer><button data-act="credits">${icon(Anchor)}${t.credits}</button><span>v0.1.0</span></footer>
+ <footer><button data-act="credits">${icon(Anchor)}${t.credits}</button><span>v0.2.0</span></footer>
  </section>`;
 }
 export function dialog(page: Page, s: Settings) {

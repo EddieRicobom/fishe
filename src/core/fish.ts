@@ -2,7 +2,7 @@ import { avoidReef } from './terrain';
 import { species, type Species } from '../data/species';
 import type { BaitId, ExpeditionState, FishEntity, GameState, Vec3 } from './types';
 import {
-  DEEP_DEPTH,
+  BIOME_DEPTHS,
   Random,
   add,
   clamp,
@@ -55,7 +55,13 @@ export function weightedSpecies(
   return choices.at(-1)?.fish;
 }
 
-function fishAt(id: number, fish: Species, position: Vec3, school: number, rng: Random): FishEntity {
+function fishAt(
+  id: number,
+  fish: Species,
+  position: Vec3,
+  school: number,
+  rng: Random,
+): FishEntity {
   return {
     id,
     speciesId: fish.id,
@@ -72,7 +78,7 @@ function fishAt(id: number, fish: Species, position: Vec3, school: number, rng: 
 export function createFish(
   state: GameState,
   expedition: ExpeditionState,
-  deep: boolean,
+  limit: number,
   timedOnly = false,
 ): FishEntity[] {
   const rng = new Random(
@@ -95,7 +101,12 @@ export function createFish(
     ? expedition.fish.reduce((max, fish) => Math.max(max, fish.school), 1) + 1
     : 2;
 
-  function addGroup(fish: Species, distanceMin: number, distanceMax: number, preferredAngle?: number) {
+  function addGroup(
+    fish: Species,
+    distanceMin: number,
+    distanceMax: number,
+    preferredAngle?: number,
+  ) {
     const angle = preferredAngle ?? rng.range(-Math.PI, Math.PI);
     const radius = rng.range(distanceMin, distanceMax);
     const depth = rng.range(fish.depth[0] + 0.12, fish.depth[1] - 0.25);
@@ -113,7 +124,8 @@ export function createFish(
     }
   }
 
-  for (const biome of deep ? [0, 1] : [0]) {
+  for (const [biome, minDepth] of BIOME_DEPTHS.entries()) {
+    if (minDepth > limit) break;
     const available = species.filter(
       (fish) => fish.biome === biome && (!timedOnly || fish.time !== 'any'),
     );
@@ -138,7 +150,7 @@ export function createFish(
         addGroup(fish, 6, 13, rng.range(-0.75, 0.75));
       }
     }
-    for (let i = 0; !timedOnly && i < (biome === 0 ? 15 : 12); i++) {
+    for (let i = 0; !timedOnly && i < (biome === 0 ? 15 : biome === 1 ? 12 : 5); i++) {
       const fish = weightedSpecies(
         available.filter((entry) => entry.rarity < 4),
         expedition,
@@ -157,17 +169,19 @@ export function updateFish(
   maxDepth: number,
   sprinting: boolean,
 ): void {
-  const centers = new Map<number, { sum: Vec3; count: number }>();
+  const centers = new Map<number, { sum: Vec3; members: FishEntity[] }>();
   for (const fish of expedition.fish) {
     if (!fish.school) continue;
     const school = centers.get(fish.school);
     if (school) {
       school.sum = add(school.sum, fish.position);
-      school.count++;
-    } else centers.set(fish.school, { sum: fish.position, count: 1 });
+      school.members.push(fish);
+    } else centers.set(fish.school, { sum: fish.position, members: [fish] });
   }
   const player = expedition.player;
   for (const fish of expedition.fish) {
+    // Freeze distant layers as a unit, keeping school cohesion and save determinism.
+    if (Math.abs(fish.position.y - player.position.y) > 35) continue;
     const data = SPECIES[fish.speciesId];
     if (!data) continue;
     const time = expedition.diveClock;
@@ -191,6 +205,9 @@ export function updateFish(
           hover: 0.27,
           wander: 0.85,
           glide: 0.73,
+          migrate: 1.2,
+          spiral: 0.91,
+          ambush: 0.1,
         }[data.behavior];
     let movement = scale(swim, speed);
     if (
@@ -207,9 +224,9 @@ export function updateFish(
     } else {
       const center = centers.get(fish.school);
       if (center) {
-        const toCenter = sub(scale(center.sum, 1 / center.count), fish.position);
+        const toCenter = sub(scale(center.sum, 1 / center.members.length), fish.position);
         movement = add(movement, scale(toCenter, 0.32));
-        for (const neighbor of expedition.fish) {
+        for (const neighbor of center.members) {
           if (neighbor.id === fish.id || neighbor.school !== fish.school) continue;
           const apart = sub(fish.position, neighbor.position);
           const gap = Math.hypot(apart.x, apart.y, apart.z);
@@ -220,6 +237,21 @@ export function updateFish(
         movement = scale(normalize(away), -0.95);
       if (data.behavior === 'dart')
         movement = scale(movement, 1 + Math.max(0, Math.sin(time * 3 + fish.phase)) ** 5 * 1.65);
+      if (data.behavior === 'ambush') {
+        const burst = (time + fish.phase * 2) % 9;
+        movement = scale(swim, burst < 0.94 ? 3.3 : 0.048);
+      } else if (data.behavior === 'spiral') {
+        const a = time * 0.92 + fish.phase;
+        movement = { x: Math.cos(a), z: Math.sin(a), y: 0.62 * Math.sin(a * 0.32) };
+      } else if (data.behavior === 'migrate') {
+        const lane = fish.phase;
+        const stride = 1.55 * Math.sin(time * 0.13 + lane);
+        movement = {
+          x: stride * Math.cos(lane),
+          z: stride * Math.sin(lane),
+          y: 0.34 * Math.cos(time * 0.32 + lane),
+        };
+      }
       if (data.behavior === 'hide') movement.y *= 0.15;
       if (data.special?.motion === 'camouflage') {
         // Still for most of its cycle, then an abrupt flutter across the reef.
@@ -241,12 +273,15 @@ export function updateFish(
       y: mix(fish.velocity.y, movement.y, 3 * dt),
       z: mix(fish.velocity.z, movement.z, 3 * dt),
     };
-    fish.position = avoidReef(keepInWater(add(fish.position, scale(fish.velocity, dt)), maxDepth, 39));
+    fish.position = avoidReef(
+      keepInWater(add(fish.position, scale(fish.velocity, dt)), maxDepth, 39),
+    );
     fish.position.y = clamp(
       fish.position.y,
-      -Math.min(maxDepth, data.depth[1], data.biome === 0 ? DEEP_DEPTH - 0.1 : maxDepth),
+      -Math.min(maxDepth, data.depth[1], (BIOME_DEPTHS[data.biome + 1] ?? 101) - 0.1),
       -data.depth[0],
     );
-    if (Math.abs(fish.velocity.x) + Math.abs(fish.velocity.z) > 0.06) fish.yaw = heading(fish.velocity);
+    if (Math.abs(fish.velocity.x) + Math.abs(fish.velocity.z) > 0.06)
+      fish.yaw = heading(fish.velocity);
   }
 }

@@ -1,8 +1,10 @@
 import { ORDERS } from '../data/progression';
+import { licensedDepth } from './economy';
 import type { GameState, StorageLike } from './types';
+import { KELP_DEPTH } from './world';
 
 export const SAVE_KEY = 'mare-rara-save';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function freshState(seed: number): GameState {
   return {
@@ -38,14 +40,14 @@ export function decodeSave(raw: string): GameState | null {
     const data: unknown = JSON.parse(raw);
     if (
       !isObject(data) ||
-      (data.version !== 0 && data.version !== SAVE_VERSION) ||
+      (data.version !== 0 && data.version !== 1 && data.version !== SAVE_VERSION) ||
       typeof data.seed !== 'number'
     )
       return null;
     const initial = freshState(data.seed);
     const save = data as Partial<GameState>;
     if (
-      save.version === SAVE_VERSION &&
+      save.version !== 0 &&
       (!Array.isArray(save.inventory) || !isObject(save.catalog) || !isObject(save.equipment))
     )
       return null;
@@ -69,7 +71,14 @@ export function decodeSave(raw: string): GameState | null {
     ) {
       state.scene = 'hub';
       state.expedition = null;
-    } else state.expedition.diveClock ??= 0;
+    } else {
+      state.expedition.diveClock ??= 0;
+      if (save.version !== SAVE_VERSION) {
+        state.expedition.depthLimit = Math.min(KELP_DEPTH - 0.3, licensedDepth(state));
+      } else if (!Number.isFinite(state.expedition.depthLimit)) {
+        state.expedition.depthLimit = licensedDepth(state);
+      }
+    }
     return state;
   } catch {
     return null;

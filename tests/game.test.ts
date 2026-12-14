@@ -74,7 +74,7 @@ describe('campanha e persistência', () => {
     storage.setItem(SAVE_KEY, '{"version":0,"seed":8,"coins":95,"settings":{"quality":"low"}}');
     const game = new Game(storage);
     expect(game.state).toMatchObject({
-      version: 1,
+      version: 2,
       seed: 8,
       coins: 95,
       scene: 'hub',
@@ -117,12 +117,12 @@ describe('campanha e persistência', () => {
 });
 
 describe('expedição', () => {
-  it('determina peixes pela seed, exclui condições inválidas, e permite obter as 18 espécies', () => {
+  it('determina peixes pela seed, exclui condições inválidas, e permite obter as 81 espécies', () => {
     const game = new Game(new MemoryStorage(), 72);
     game.startExpedition();
     const expedition = active(game);
-    const baseline = createFish(game.state, expedition, false);
-    expect(createFish(game.state, expedition, false)).toEqual(baseline);
+    const baseline = createFish(game.state, expedition, 19.7);
+    expect(createFish(game.state, expedition, 19.7)).toEqual(baseline);
     expect(baseline.filter((fish) => fish.id <= 5)).toHaveLength(5);
     expect(baseline.some((fish) => fish.speciesId === 'mosaico')).toBe(false);
     expect(baseline.every((fish) => fish.position.y > -20)).toBe(true);
@@ -132,7 +132,7 @@ describe('expedição', () => {
       for (const weather of ['clear', 'rain'] satisfies Weather[])
         for (const bait of ['crumb', 'shrimp', 'lure'] satisfies BaitId[]) {
           const context = { ...expedition, hour, weather, bait };
-          const spawn = createFish(game.state, context, true);
+          const spawn = createFish(game.state, context, 100);
           for (const fish of spawn) {
             const data = species.find((entry) => entry.id === fish.speciesId)!;
             expect(conditionsMatch(data, context)).toBe(true);
@@ -141,7 +141,7 @@ describe('expedição', () => {
             obtainable.add(data.id);
           }
         }
-    expect(obtainable.size).toBe(18);
+    expect(obtainable.size).toBe(81);
   });
 
   it('muda o horário durante a viagem e libera a janela de espécies noturnas', () => {
