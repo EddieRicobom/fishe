@@ -280,3 +280,406 @@ kbd {
 .diving {
   cursor: crosshair;
 }
+
+.hud {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.hud .glass,
+.routes button,
+#lock span,
+#shelter,
+#signal,
+#instruction,
+#threat {
+  border-radius: 5px;
+  background: #032835e8;
+  border-color: #8ec2ba6b;
+}
+.hud .area {
+  border-left: 4px solid var(--red);
+}
+.hud .area strong {
+  font-style: italic;
+}
+.hud .pill {
+  font: 700 14px monospace;
+}
+.hud .fishing {
+  border-top: 3px solid var(--mint);
+}
+.hud .bait {
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font: 700 14px monospace;
+  color: var(--paper);
+}
+.hud .routes button {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: 3px 3px var(--ink);
+}
+.hud .routes button:hover {
+  background: var(--mint);
+}
+.hud .routes kbd {
+  border-color: #082e3944;
+}
+.hud #rod {
+  border-radius: 3px;
+}
+.hud .vitals {
+  border-left: 4px solid var(--mint);
+}
+.hud .kit {
+  border-right: 4px solid var(--red);
+}
+.hud .track,
+.hud .track i {
+  border-radius: 1px;
+}
+#threat {
+  background: #982716;
+}
+#lock span,
+#shelter,
+#signal {
+  font-size: 12px;
+}
+.touch-controls,
+.touch kbd,
+.touch .hud .guide,
+.touch .hud .kit {
+  display: none;
+}
+.touch .touch-controls {
+  display: block;
+}
+.touch .hud {
+  font-size: 13px;
+  overflow: hidden;
+}
+.touch .hud .topline {
+  top: var(--safe-top);
+  left: var(--safe-left);
+  right: var(--safe-right);
+  gap: 4px;
+  align-items: flex-start;
+}
+.touch .hud-row {
+  gap: 5px;
+}
+.touch .area {
+  padding: 6px 9px;
+  gap: 5px;
+  min-height: 44px;
+}
+.touch .area strong {
+  font:
+    850 13px/1.1 'Nunito Sans Variable',
+    sans-serif;
+}
+.touch .area svg {
+  display: none;
+}
+.touch .subtitle {
+  font: 11px monospace;
+  margin-top: 2px;
+}
+.touch .pill {
+  padding: 7px;
+  gap: 5px;
+  font: 700 11px monospace;
+  white-space: nowrap;
+}
+.touch .hud .vitals {
+  left: var(--safe-left);
+  top: calc(var(--safe-top) + 55px);
+  bottom: auto;
+  width: 128px;
+  padding: 7px;
+  gap: 5px;
+  border: 0;
+  background: #022632c7;
+}
+.touch .vitals .gauge {
+  display: grid;
+  grid-template-columns: 15px 1fr 30px;
+  gap: 4px;
+  font: 700 10px monospace;
+}
+.touch .vitals span {
+  display: none;
+}
+.touch .vitals .track {
+  grid-row: 1;
+  grid-column: 2;
+  height: 5px;
+}
+.touch .vitals b {
+  grid-column: 3;
+}
+.touch .hud .fishing {
+  bottom: calc(var(--safe-bottom) + 60px);
+  width: min(92vw, 390px);
+  padding: 12px 14px 18px;
+}
+.touch .fishing p {
+  margin: 6px 0 9px;
+  font-size: 13px;
+}
+.touch .hud #rod {
+  font-size: 16px;
+  min-height: 46px;
+  padding: 10px;
+}
+.touch .hud .routes {
+  bottom: var(--safe-bottom);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+  gap: 10px;
+  width: min(92vw, 390px);
+}
+.touch .hud .routes button {
+  min-height: 45px;
+  flex: 1;
+  padding: 7px;
+  gap: 6px;
+}
+.touch .touch-controls {
+  position: absolute;
+  inset: 0;
+  --b: var(--safe-bottom);
+  --l: var(--safe-left);
+  --r: var(--safe-right);
+}
+.touch .hud :where(.touch-controls) button {
+  position: absolute;
+  min-height: 46px;
+  min-width: 46px;
+  padding: 0 8px;
+  gap: 2px;
+  flex-direction: column;
+  border: 1px solid #fff6dfaa;
+  border-radius: 50%;
+  background: #042932d9;
+  color: var(--paper);
+  box-shadow: 0 2px 7px #00192354;
+  font-size: 11px;
+  font-weight: 900;
+}
+.touch .hud .touch-controls button[hidden] {
+  display: none;
+}
+.touch .touch-controls svg {
+  width: 23px;
+  height: 23px;
+}
+.touch .touch-controls button:active {
+  background: var(--mint);
+  color: var(--ink);
+}
+#stick {
+  position: absolute;
+  pointer-events: auto;
+  bottom: calc(var(--b) + 42px);
+  left: var(--l);
+  width: 112px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  background: #05242e66;
+  box-shadow: inset 0 0 0 6px #fff2;
+}
+#stick i {
+  width: 44px;
+  height: 44px;
+  border: 2px solid #fff6df;
+  border-radius: 50%;
+  background: #80ead7b0;
+}
+#stick.boost {
+  box-shadow: inset 0 0 0 6px var(--mint);
+}
+.touch .hud [data-touch='fire'] {
+  bottom: calc(var(--b) + 54px);
+  right: calc(var(--r) + 53px);
+  width: 70px;
+  height: 70px;
+  background: var(--red);
+  color: var(--ink);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 4px #032d3a99;
+}
+.touch .hud [data-touch='fire'] svg {
+  width: 33px;
+  height: 33px;
+}
+.touch .hud [data-touch='up'] {
+  right: var(--r);
+  bottom: calc(var(--b) + 103px);
+}
+.touch .hud [data-touch='down'] {
+  right: var(--r);
+  bottom: calc(var(--b) + 48px);
+}
+.touch .hud [data-touch='dodge'],
+.touch .hud [data-touch='lure'] {
+  bottom: var(--b);
+  border-radius: 6px;
+  min-width: 59px;
+}
+.touch .hud [data-touch='dodge'] {
+  right: calc(var(--r) + 69px);
+}
+.touch .hud [data-touch='lure'] {
+  right: var(--r);
+}
+.touch .hud [data-touch='switch'],
+.touch .hud [data-touch='surface'] {
+  flex-direction: row;
+  gap: 6px;
+  border-radius: 5px;
+  min-width: 94px;
+  font-size: 13px;
+}
+.touch .hud [data-touch='switch'] {
+  bottom: var(--b);
+  left: calc(var(--l) + 9px);
+  min-height: 44px;
+}
+.touch .hud [data-touch='surface'] {
+  right: var(--r);
+  top: calc(var(--safe-top) + 55px);
+  background: var(--paper);
+  color: var(--ink);
+}
+.touch #instruction,
+.touch #threat {
+  white-space: normal;
+  text-align: center;
+  font-size: 12px;
+  width: max-content;
+  max-width: 88%;
+  padding: 6px 9px;
+}
+.touch #instruction {
+  bottom: calc(var(--safe-bottom) + 164px);
+}
+.touch #threat {
+  top: 26%;
+}
+.touch #lock span,
+.touch #signal,
+.touch #shelter {
+  font-size: 11px;
+}
+@media (max-width: 610px) {
+  .touch .pill:nth-child(2) {
+    display: none;
+  }
+  .touch .hud .topline > .hud-row {
+    flex-direction: row-reverse;
+  }
+  .touch .hud .topline .pill {
+    position: absolute;
+    right: 0;
+    top: 108px;
+  }
+  .touch .hud:not(.diving) .topline .pill {
+    top: 54px;
+  }
+  .touch .area strong {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .touch .hud .fishing {
+    left: var(--safe-left);
+    transform: none;
+    bottom: calc(var(--safe-bottom) + 4px);
+    width: min(55vw, 355px);
+    padding: 6px 10px 11px;
+  }
+  .touch .hud .routes {
+    right: var(--safe-right);
+    left: auto;
+    transform: none;
+    width: auto;
+    flex-direction: column;
+  }
+  .touch .hud .routes button {
+    padding: 8px 12px;
+  }
+  .touch .bait {
+    font-size: 11px;
+  }
+  .touch .hud #tug {
+    padding: 1px 0;
+  }
+  .touch .hud #tug .gauge {
+    font-size: 11px;
+    margin-top: 4px;
+    gap: 4px;
+  }
+  .touch .fishing p {
+    margin: 4px;
+    font-size: 12px;
+  }
+  .touch .hud .touch-controls [data-touch='surface'] {
+    top: calc(var(--safe-top) + 48px);
+  }
+  .touch #instruction {
+    bottom: var(--safe-bottom);
+    max-width: 44%;
+  }
+  .touch #threat {
+    top: 25%;
+    max-width: 40%;
+  }
+  .touch .hud .vitals {
+    top: calc(var(--safe-top) + 49px);
+  }
+  .touch .hud .topline .pill {
+    position: static;
+  }
+}
+@media (max-width: 1040px) {
+  .hud .guide {
+    display: none;
+  }
+  .hud:not(.diving) .fishing {
+    width: min(45vw, 400px);
+  }
+  .touch .hud:not(.diving) .fishing {
+    width: min(92vw, 390px);
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .touch .hud:not(.diving) .fishing {
+    width: 55vw;
+  }
+}
+
+#ui:has(.hud) {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.touch .hud button[data-touch]:active {
+  background: var(--mint);
+  color: var(--ink);
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .touch .hud .vitals {
+    gap: 2px;
+  }
+  .touch #stick {
+    width: 90px;
+    bottom: calc(var(--b) + 50px);
+  }
+}

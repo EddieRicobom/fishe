@@ -103,7 +103,8 @@ export class World {
   private shot = 0;
   private t = 0;
   private mode = '';
-  private level = 1;
+  private mobile = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+  private level = this.mobile ? 0 : 1;
   private requested: Quality = 'auto';
   private frames = 0;
   private elapsed = 0;
@@ -168,7 +169,7 @@ export class World {
   private adapt(requested: Quality, dt: number) {
     if (this.requested !== requested) {
       this.requested = requested;
-      this.level = requested === 'auto' ? 1 : tiers[requested];
+      this.level = requested === 'auto' ? (this.mobile ? 0 : 1) : tiers[requested];
       this.elapsed = this.frames = 0;
     }
     if (requested === 'auto' && dt > 0) {
@@ -179,14 +180,17 @@ export class World {
         (this.frames >= 4 && this.elapsed / this.frames > 0.08 && this.level > 0)
       ) {
         const fps = this.frames / this.elapsed;
-        this.level = clamp(this.level + (fps < 43 ? -1 : fps > 58 ? 1 : 0), 0, 2);
+        this.level = clamp(this.level + (fps < 43 ? -1 : fps > 58 ? 1 : 0), 0, this.mobile ? 1 : 2);
         this.elapsed = this.frames = 0;
       }
     }
     const size = [innerWidth, innerHeight, this.level, devicePixelRatio].join('/');
     if (size === this.size) return;
     this.size = size;
-    const dpr = Math.min(devicePixelRatio, [0.72, 1, 1.5][this.level]);
+    const dpr = Math.min(
+      devicePixelRatio,
+      (this.mobile ? [0.9, 1.18, 1.55] : [0.72, 1, 1.5])[this.level],
+    );
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
@@ -195,7 +199,7 @@ export class World {
     this.look.uniforms.quality.value = [3, 7, 12][this.level];
     this.ocean.resize(this.level, this.camera.aspect);
     const shadow = this.sun.shadow;
-    const res = [768, 1536, 2048][this.level];
+    const res = (this.mobile ? [512, 1024, 1536] : [768, 1536, 2048])[this.level];
     if (shadow.mapSize.x !== res) {
       shadow.map?.dispose();
       shadow.map = null;
@@ -243,6 +247,12 @@ export class World {
     const day = tank
       ? 1
       : T.MathUtils.smoothstep(Math.sin((((exp?.hour ?? 10) - 6) * Math.PI) / 12), -0.26, 0.21);
+    const portrait = clamp((1.22 - this.camera.aspect) / 0.72, 0, 1);
+    const fov = dive ? 66 + 12 * portrait : boat ? 52 + 15 * portrait : 46 + 12 * portrait;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     if (this.mode !== mode) {
       const extent = under ? 14 : 5.6;
       const shadow = this.sun.shadow.camera;
@@ -260,8 +270,6 @@ export class World {
       }
       this.shot = 0;
       this.mode = mode;
-      this.camera.fov = dive ? 66 : boat ? 52 : 46;
-      this.camera.updateProjectionMatrix();
     }
     this.ocean.sky.visible = this.boat.visible = !under;
     this.line.root.visible = boat;
@@ -342,7 +350,7 @@ export class World {
       this.diver.update(p, dt, stats.lamp);
       const dir = vec().copy(direction(p.yaw, p.pitch));
       cam.position.copy(p.position).addScaledVector(dir, -4.15);
-      cam.position.add(vec(1.27, 0.8, 0).applyAxisAngle(vec(0, 1, 0), p.yaw));
+      cam.position.add(vec(1.27 - 0.64 * portrait, 0.8, 0).applyAxisAngle(vec(0, 1, 0), p.yaw));
       cam.position.y = clamp(cam.position.y, -100.6, -0.38);
       cam.lookAt(
         vec()
@@ -405,8 +413,8 @@ export class World {
           group.visible = true;
           group.children.forEach((child, i) => (child.visible = i < 2));
         });
-      cam.position.set(2, -6, -1);
-      cam.lookAt(2, -6, -8);
+      cam.position.set(-2.5 + portrait * 2.5, -6, -1 + portrait * 3);
+      cam.lookAt(-3.1 + portrait * 3.1, -6 + portrait * 4, -8);
       tank.forEach((id, i) => {
         const m = this.pool.get(id),
           a = t * 0.42 + i * 2.4;
@@ -420,8 +428,8 @@ export class World {
         m.scale.setScalar(1.42);
       });
     } else if (boat && exp) {
-      cam.position.set(5.02, 2.72, 7.64);
-      cam.lookAt(3.4, 1.66, -0.42);
+      cam.position.set(5.02 + portrait * 6.8, 2.72 + portrait * 3.35, 7.64 + portrait * 1.8);
+      cam.lookAt(3.4 - portrait * 0.28, 1.66 - portrait * 2.23, -0.42);
       this.line.update(t, exp.rod, height, dt, this.boat);
       u.bob.value.copy(this.line.bob.position);
       u.splash.value = ['waiting', 'bite', 'reeling'].includes(exp.rod.phase) ? 1 : 0;
@@ -434,7 +442,7 @@ export class World {
       }
     } else {
       cam.position.set(3.95 + Math.sin(t * 0.12) * 0.36 * sway, 2.86, 10.45);
-      cam.lookAt(3.23, 2.09, -0.44);
+      cam.lookAt(-3.23 + portrait * 3.23, 2.09, -0.44);
     }
     this.pool.end();
     this.drifts.tick(t, dt, cam.position, this.diver, under, rain, this.level);

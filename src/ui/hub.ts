@@ -18,8 +18,8 @@ import {
   Pause,
   Shell,
   Sun,
-  Waves,
 } from 'lucide';
+import logo from './fishe.png';
 import './hub.css';
 
 type Tab = keyof typeof t.tabs;
@@ -27,7 +27,11 @@ const entries = <T extends Record<string, unknown>>(data: T) =>
   Object.entries(data) as [keyof T & string, T[keyof T]][];
 const cash = (n: number) => `${icon(Shell)} ${n}`;
 const escape = (s: string) =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;').replaceAll('>', '&gt;');
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('>', '&gt;');
 const btn = (label: string, action: string, id = '', disabled = false, active = false) =>
   `<button data-action="${action}" data-id="${escape(id)}" ${disabled ? 'disabled' : ''} class="${active ? 'active' : ''}">${label}</button>`;
 function row(title: string, body: string, actions = '', caption = '') {
@@ -36,6 +40,7 @@ function row(title: string, body: string, actions = '', caption = '') {
 const dimensions = (fish: CatchRecord) => `${fish.length} cm · ${fish.weight.toFixed(2)} kg`;
 export class Hub {
   private tab: Tab = 'orders';
+  private biome = -1;
   private message = '';
   private departure: 'day' | 'night' = 'day';
   constructor(
@@ -79,7 +84,9 @@ export class Hub {
         return !s.inventory.length
           ? t.emptyStock
           : btn(
-              t.sellAll + ' · ' + cash(s.inventory.reduce((n, f) => n + this.game.saleValue(f.id), 0)),
+              t.sellAll +
+                ' · ' +
+                cash(s.inventory.reduce((n, f) => n + this.game.saleValue(f.id), 0)),
               'sellAll',
             ) +
               s.inventory
@@ -102,17 +109,14 @@ export class Hub {
         );
       case 'catalog':
         return (
-          `<div class="hub-tag">${BIOME_ORDER.map((id, i) => {
+          `<select id="biomeFilter" aria-label="Filtrar por bioma">
+          <option value="-1">Todos os biomas · ${species.filter((f) => s.catalog[f.id]).length}/${species.length}</option>
+          ${BIOME_ORDER.map((id, i) => {
             const local = species.filter((f) => f.biome === i);
-            return (
-              BIOMES[id].name +
-              ' ' +
-              local.filter((f) => s.catalog[f.id]).length +
-              '/' +
-              local.length
-            );
-          }).join(' &nbsp; · &nbsp; ')}</div>` +
+            return `<option value="${i}" ${i === this.biome ? 'selected' : ''}>${BIOMES[id].name} · ${local.filter((f) => s.catalog[f.id]).length}/${local.length}</option>`;
+          }).join('')}</select>` +
           species
+            .filter((f) => this.biome < 0 || f.biome === this.biome)
             .map((f) => {
               const entry = s.catalog[f.id],
                 last = entry?.lastCatch;
@@ -121,7 +125,10 @@ export class Hub {
               const hint =
                 f.hint +
                 (f.rarity > 1
-                  ? ' ' + t.bait + ' · ' + f.bait.map((i) => Object.values(BAITS)[i].name).join(' / ')
+                  ? ' ' +
+                    t.bait +
+                    ' · ' +
+                    f.bait.map((i) => Object.values(BAITS)[i].name).join(' / ')
                   : '');
               const gift = entry && f.special ? '<br>' + f.special.reward : '';
               const info = entry
@@ -184,21 +191,21 @@ export class Hub {
             .join(' ')}`
         : '');
     this.root.innerHTML = `<div class="hub">
-    <header class="hub-top"><div class="hub-brand">${icon(Waves)} ${pt.title}</div>
+    <header class="hub-top"><div class="hub-brand"><img src="${logo}" alt="${pt.title}"></div>
      <div class="hub-stats">
       <div>${icon(s.forecast === 'clear' ? Sun : CloudRain)} ${WEATHER[s.forecast]}</div>
       <div>${icon(Compass)} ${t.level} ${stats.level} · ${s.xp} XP</div>
       <div>${cash(s.coins)} ${t.coins}</div>
       <button data-action="pause" title="${t.pause}" aria-label="${t.pause}">${icon(Pause)}</button>
      </div></header>
-    <section class="hub-panel">
+    <section class="hub-panel" data-section="${this.tab}">
      <div class="hub-tag">${t.harbor} &nbsp; / &nbsp; ${t.trip} ${String(s.trip + 1).padStart(2, '0')}</div>
      <h1>${t.title}</h1>
      <div class="hub-license">${progress}</div>
-     <nav>${entries(t.tabs)
+     <nav aria-label="Estação">${entries(t.tabs)
        .map(
          ([id, label]) =>
-           `<button data-tab="${id}" class="${id === this.tab ? 'active' : ''}">${label}</button>`,
+           `<button aria-pressed="${this.tab === id}" data-tab="${id}" class="${id === this.tab ? 'active' : ''}">${label}</button>`,
        )
        .join('')}</nav>
      <div class="hub-content">${this.list()}</div>
@@ -216,7 +223,17 @@ export class Hub {
      <button data-action="start" class="primary">${t.start} ${icon(ArrowRight)}</button>
     </section></div>`;
     this.root.querySelector('.hub-content')!.scrollTop = scroll;
-    const select = this.root.querySelector('select')!;
+    const nav = this.root.querySelector('nav')!;
+    const active = nav.querySelector<HTMLElement>('.active')!;
+    nav.scrollLeft =
+      active.offsetLeft - nav.offsetLeft - (nav.clientWidth - active.clientWidth) / 2;
+    const filter = this.root.querySelector<HTMLSelectElement>('#biomeFilter');
+    if (filter)
+      filter.onchange = () => {
+        this.biome = Number(filter.value);
+        this.render(true);
+      };
+    const select = this.root.querySelector<HTMLSelectElement>('#baitChoice')!;
     select.onchange = () => this.action(() => this.game.selectBait(select.value as BaitId));
     this.root.querySelectorAll('button').forEach(
       (el) =>

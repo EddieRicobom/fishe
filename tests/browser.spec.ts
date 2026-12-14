@@ -28,7 +28,7 @@ for (const [width, height] of [
     });
     await page.setViewportSize({ width, height });
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: 'Maré Rara' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Fishe' })).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise<void>((done) =>

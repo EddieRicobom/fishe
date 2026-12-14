@@ -21,3 +21,9 @@ Edição de uma composição original da própria sessão. Prompt final usado co
 `src/render/coral.png` gerada com ImageGen integrado para projeção triplanar nas rochas. Prompt utilizado em inglês.
 
 > A perfectly seamless square game PBR albedo texture, true photogrammetry of colorful living tropical coral reef wall, perfectly straight orthographic close up underwater with color correction, no perspective. Dense overlapping small colonies of amber staghorn coral, salmon orange encrusting sponge, creamy branching table corals, violet coralline algae, green hard brain corals, blue and turquoise button polyps. Natural chaotic variety and intricate pores. View covers 2 meters of rock. Neutral soft daylight, no caustics, no strong shadows, no fish, no water background, no text. Edge to edge tileable, ultra realistic detail.
+
+## Marca Fishe
+
+`src/ui/fishe.png` foi criada com o ImageGen integrado, em fundo transparente.
+
+> Create a premium custom lettering logo reading exactly “Fishe” (capital F, lowercase ishe), isolated on transparent background, wide horizontal format tightly cropped to the artwork. One single highly legible, bold, dynamic retro hand-lettered slanted script wordmark like classic 1960s coastal fishing charter lettering, thick creamy ivory ink #fff6df, smooth chunky brush letterforms with graceful curves, a small custom vermilion orange sun for the dot of the i, beautifully extended swashing underline tail of the e swooping back to the left suggesting a little curling ocean wave. Thin very dark petrol blue keyline and a bold offset deep petrol shadow along lower right edge make it pop against the sea. Exquisite professional vector-like silk screen print logo with very slight distressed ink texture. No background, no scenery, no badge, no other words, no fish illustrations. Use entire width of canvas.

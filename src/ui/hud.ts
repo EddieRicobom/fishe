@@ -12,6 +12,7 @@ import {
   Zap,
   type IconNode,
 } from 'lucide';
+import { touchMode, touchPad } from './touch';
 import { pt as t } from '../data/pt';
 import type { Game } from '../core/game';
 import { SPECIES } from '../core/fish';
@@ -47,7 +48,7 @@ export function hud(dive: boolean) {
  <div id="threat"></div><div id="instruction"></div>
  <div class="glass kit"><div>${key('Q')}<strong id="weapon"></strong><b id="reload"></b></div><div>${hint('R', t.dodge)}<b id="dodge"></b></div><div>${hint('F', t.lure)}<b id="lure"></b></div></div>
  <div class="glass guide">${hint('WASD', t.move)}${hint('Shift', t.boost)}${hint('Espaço', t.up)}${hint('C', t.down)}${hint('E', t.surface)}</div>`;
-  return `<div class="hud ${dive ? 'diving' : ''}" data-testid="hud">${top}${dive ? swim : boat}</div>`;
+  return `<div class="hud ${dive ? 'diving' : ''}" data-testid="hud">${top}${dive ? swim + touchPad() : boat}</div>`;
 }
 export function updateHud(game: Game, world: World) {
   const exp = game.state.expedition!;
@@ -75,7 +76,11 @@ export function updateHud(game: Game, world: World) {
       'rodHint',
       rod.result
         ? `${SPECIES[rod.result.speciesId].name} · ${rod.result.length} cm · ${rod.result.weight} kg`
-        : desc,
+        : touchMode() && rod.phase === 'idle'
+          ? 'Toque para lançar. Aguarde a mordida.'
+          : touchMode() && rod.phase === 'bite'
+            ? 'Toque agora!'
+            : desc,
     );
     el('rod').dataset.phase = rod.phase;
     el('tug').hidden = rod.phase !== 'reeling';
@@ -101,6 +106,13 @@ export function updateHud(game: Game, world: World) {
   set('reload', ready(p.cooldown));
   set('dodge', ready(p.dodgeCooldown));
   set('lure', ready(p.distractionCooldown));
+  if (touchMode()) {
+    set('tool', t[p.weapon] + ' ⇄');
+    set('cool', p.cooldown > 0 ? ready(p.cooldown) : '');
+    set('evade', p.dodgeCooldown > 0 ? ready(p.dodgeCooldown) : t.dodge);
+    set('decoy', p.distractionCooldown > 0 ? ready(p.distractionCooldown) : t.lure);
+    document.querySelector<HTMLButtonElement>('[data-touch="surface"]')!.hidden = depth > 2.4;
+  }
   const threat = exp.predators.find((f) => ['detect', 'windup', 'chase', 'bite'].includes(f.phase));
   const aim = game.target();
   const lock = el('lock');
@@ -133,7 +145,8 @@ export function updateHud(game: Game, world: World) {
   mark(
     'shelter',
     SHELTERS.find(
-      (f) => distance(p.position, f.position) < 17 && !p.concealed && world.screen(f.position).inView,
+      (f) =>
+        distance(p.position, f.position) < 17 && !p.concealed && world.screen(f.position).inView,
     )?.position,
   );
   mark(
@@ -149,9 +162,14 @@ export function updateHud(game: Game, world: World) {
   set(
     'threat',
     threat
-      ? t.predators[threat.kind] + ' · ' + (threat.phase === 'detect' ? t.danger : t.attack) + ' [R]'
+      ? t.predators[threat.kind] +
+          ' · ' +
+          (threat.phase === 'detect' ? t.danger : t.attack) +
+          (touchMode() ? '' : ' [R]')
       : p.air < stats.maxAir * 0.24
-        ? t.low
+        ? touchMode()
+          ? 'Pouco ar! Segure a seta para cima.'
+          : t.low
         : '',
   );
   set(
@@ -161,8 +179,10 @@ export function updateHud(game: Game, world: World) {
       : stats.maxDepth < SEAFLOOR_DEPTH && depth > stats.maxDepth - 0.8
         ? t.limit
         : exp.clock - Number((el('instruction').dataset.start ??= String(exp.clock))) < 7
-          ? t.firstDive
-          : depth <= 2.4
+          ? touchMode()
+            ? 'Arraste para mirar · Toque no alvo para capturar'
+            : t.firstDive
+          : !touchMode() && depth <= 2.4
             ? '[E] ' + t.surface
             : '',
   );

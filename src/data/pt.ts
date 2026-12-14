@@ -1,5 +1,5 @@
 export const pt = {
-  title: 'Maré Rara',
+  title: 'Fishe',
   start: 'Novo jogo',
   resume: 'Continuar',
   settings: 'Configurações',
@@ -18,11 +18,33 @@ export const pt = {
   settingsTitle: 'Configurações',
   quality: 'Qualidade gráfica',
   volume: 'Volume geral',
-  sens: 'Sensibilidade do mouse',
+  sens: 'Sensibilidade da câmera',
   motion: 'Reduzir movimento',
   options: { auto: 'Automática', low: 'Baixa', medium: 'Média', high: 'Alta' },
   thanks: 'Uma aventura original de exploração marinha.',
   made: 'Construído com Three.js, TypeScript e Web Audio. Arte de abertura, costa e textura do recife criadas com OpenAI. Tipografia Fraunces e Nunito Sans. Ícones Lucide.',
+  touchHelp: [
+    [
+      'No barco',
+      'Toque para lançar e fisgar. Mantenha o dedo no botão para recolher e solte para aliviar a tensão.',
+    ],
+    [
+      'Nadando',
+      'Use o direcional esquerdo. Leve o dedo à borda para acelerar. Arraste o cenário para mirar e segure as setas para subir ou descer.',
+    ],
+    [
+      'Na coleta',
+      'Toque no alvo circular para capturar. Toque no nome do equipamento para alternar entre rede e arpão.',
+    ],
+    [
+      'Em perigo',
+      'Use Esquiva ou Isca para escapar. A até 2,4 m de profundidade, toque em Embarcar para voltar ao barco.',
+    ],
+    [
+      'Na estação',
+      'Deslize as abas para ver o aquário, as melhorias e o catálogo. O progresso fica neste navegador.',
+    ],
+  ],
   help: [
     [
       'Na estação',

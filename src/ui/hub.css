@@ -235,3 +235,473 @@
     padding: 11px;
   }
 }
+
+/* Diário de bordo */
+.hub {
+  color: #082e39;
+}
+.hub-top {
+  left: 2vw;
+  right: 2vw;
+  top: max(16px, env(safe-area-inset-top));
+}
+.hub-brand {
+  color: #fff6df;
+  font-style: italic;
+}
+.hub-brand svg {
+  color: #82efd3;
+}
+.hub-stats > div,
+.hub-stats button {
+  background: #fff6df;
+  color: #082e39;
+  border: 1px solid #082e39;
+  box-shadow: 3px 3px 0 #082e39;
+}
+.hub-stats svg,
+.hub article small svg {
+  color: #fa5839;
+}
+.hub-panel {
+  left: 2vw;
+  right: auto;
+  top: 92px;
+  bottom: 3vh;
+  width: clamp(550px, 43vw, 700px);
+  background: #fff6df;
+  color: #082e39;
+  border: 1px solid #082e39;
+  border-radius: 3px;
+  box-shadow: 8px 8px 0 #082e3970;
+  backdrop-filter: none;
+}
+.hub h1 {
+  font-family: Fraunces, var(--serif);
+  font-style: italic;
+  color: #082e39;
+}
+.hub-tag {
+  color: #b43b28;
+  font-family: monospace;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+}
+.hub-license {
+  color: #31555a;
+}
+.hub-license svg {
+  color: #fa5839;
+}
+.hub-license .met {
+  color: #137563;
+}
+.hub nav {
+  border-top: 1px solid #082e39;
+  border-bottom: 1px solid #082e39;
+  padding: 5px 0;
+}
+.hub button,
+.hub select {
+  min-height: 44px;
+  color: #082e39;
+  border-radius: 2px;
+}
+.hub nav button {
+  font-size: 12px;
+}
+.hub button:hover:not(:disabled),
+.hub button.active {
+  background: #82efd3;
+  color: #082e39;
+}
+.hub-content {
+  color: #31555a;
+  scrollbar-color: #fa5839 transparent;
+}
+.hub article {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #082e3933;
+  border-radius: 0;
+  padding: 12px 2px;
+}
+.hub article strong {
+  color: #082e39;
+}
+.hub article small {
+  color: #b43b28;
+  font-family: monospace;
+  text-transform: uppercase;
+}
+.hub article button {
+  color: #082e39;
+  border: 1px solid #082e39;
+}
+.hub-tip {
+  color: #31555a;
+  border-color: #082e3933;
+}
+.hub-departure label svg {
+  color: #fa5839;
+}
+.hub select {
+  background: #fffaf0;
+  color: #082e39;
+  border: 1px solid #082e39;
+}
+.hub button.primary {
+  background: #fa5839;
+  color: #082e39;
+  border: 1px solid #082e39;
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 #082e39;
+}
+.hub button.primary:hover:not(:disabled) {
+  background: #82efd3;
+}
+.hub button:focus-visible,
+.hub select:focus-visible {
+  outline: 3px solid #fa5839;
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .hub-top {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  .hub-brand {
+    font-size: 22px;
+  }
+  .hub-stats {
+    gap: 4px;
+  }
+  .hub-stats > div,
+  .hub-stats button {
+    height: 44px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .hub-stats svg {
+    width: 15px;
+  }
+  .hub-panel {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    top: 68px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .hub h1 {
+    font-size: 28px;
+    margin: 2px 0 6px;
+  }
+  .hub nav {
+    overflow-x: auto;
+    flex-shrink: 0;
+    margin: 8px 0;
+  }
+  .hub nav button {
+    flex: 0 0 auto;
+  }
+  .hub-content {
+    flex: 1 0 120px;
+  }
+  .hub-departure {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@media (max-height: 500px) {
+  .hub-panel {
+    display: block;
+    overflow-y: auto;
+  }
+  .hub-content {
+    display: grid;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .hub-top {
+    position: absolute;
+  }
+  .hub-panel {
+    top: 65px;
+  }
+}
+
+.hub-brand img {
+  width: clamp(82px, 11vw, 145px);
+  transform: rotate(-5deg);
+}
+.hub-stats > div,
+.hub-stats button {
+  border-radius: 4px;
+}
+.hub-panel {
+  color-scheme: light;
+}
+.hub-panel:before {
+  content: '';
+  position: absolute;
+  right: 24px;
+  top: 0;
+  width: 48px;
+  height: 9px;
+  background: repeating-linear-gradient(115deg, var(--red) 0 6px, transparent 6px 10px);
+}
+.hub nav {
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #0e485863 transparent;
+}
+.hub nav button {
+  padding: 6px;
+}
+.hub .hub-content {
+  overflow-x: hidden;
+}
+.hub button.active {
+  background: var(--ink);
+  color: var(--paper);
+}
+.hub .hub-content button:disabled {
+  border: 1px dashed #25494c;
+  opacity: 0.72;
+}
+.hub .hub-content article > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hub .hub-content article button {
+  white-space: normal;
+  line-height: 1.2;
+}
+.hub article aside {
+  min-width: 104px;
+  max-width: 45%;
+  flex-shrink: 0;
+}
+.hub article small {
+  letter-spacing: 0.035em;
+}
+.hub .hub-tip {
+  line-height: 1.28;
+}
+.hub-departure label {
+  min-width: 0;
+}
+.hub .hub-departure select {
+  min-width: 0;
+  max-width: 160px;
+}
+@media (max-width: 760px) {
+  .hub-stats > div:first-child {
+    display: none;
+  }
+  .hub-stats > div,
+  .hub-stats button {
+    box-shadow: 1px 2px var(--ink);
+    padding: 0 6px;
+  }
+  .hub-brand img {
+    width: clamp(58px, 19vw, 108px);
+  }
+  .hub-top {
+    top: var(--safe-top);
+    left: var(--safe-left);
+    right: var(--safe-right);
+  }
+  .hub-panel {
+    top: calc(var(--safe-top) + 55px);
+    bottom: var(--safe-bottom);
+    left: var(--safe-left);
+    right: var(--safe-right);
+    padding: 14px;
+    box-shadow: 3px 4px #082e39;
+  }
+  .hub nav button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .hub article {
+    padding: 9px 2px;
+    gap: 7px;
+  }
+  .hub article strong {
+    font-size: 15px;
+  }
+  .hub article p {
+    font-size: 13px;
+  }
+  .hub article small,
+  .hub-tag {
+    font-size: 11px;
+  }
+  .hub .hub-content {
+    gap: 0;
+  }
+  .hub article aside {
+    min-width: 83px;
+    max-width: 38%;
+  }
+  .hub .hub-content article button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .hub-departure > div {
+    gap: 2px;
+    margin-left: auto;
+  }
+  .hub .hub-departure select {
+    width: 32vw;
+    font-size: 14px;
+  }
+  .hub-departure label {
+    gap: 4px;
+  }
+  .hub-departure label svg {
+    display: none;
+  }
+  .hub-departure button {
+    font-size: 12px;
+    padding: 4px;
+    gap: 3px;
+  }
+  .hub h1 {
+    font-size: 24px;
+  }
+  .hub .hub-license {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .hub-top .hub-stats button {
+    width: 44px;
+  }
+  .hub-panel:has([data-tab='aquarium'].active) {
+    top: 40%;
+    display: block;
+  }
+  .hub-panel:has([data-tab='aquarium'].active) .hub-content {
+    max-height: 160px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .hub-top {
+    top: 6px;
+    left: var(--safe-left);
+    right: var(--safe-right);
+  }
+  .hub-brand img {
+    width: 96px;
+  }
+  .hub-panel {
+    left: var(--safe-left);
+    top: 56px;
+    bottom: var(--safe-bottom);
+    right: auto;
+    width: min(64vw, 550px);
+    padding: 12px 15px;
+    display: block;
+    overflow-y: auto;
+  }
+  .hub-content {
+    display: grid;
+    max-height: 165px;
+  }
+  .hub-tip {
+    font-size: 12px;
+  }
+  .hub-departure {
+    flex-wrap: wrap;
+  }
+  .hub h1 {
+    font-size: 23px;
+  }
+  .hub nav {
+    margin: 5px 0;
+  }
+  .hub button.primary {
+    width: 100%;
+  }
+  .hub-stats > div {
+    font-size: 12px;
+  }
+  .hub-panel:has([data-tab='aquarium'].active) {
+    top: 56px;
+  }
+}
+
+.hub #biomeFilter {
+  width: 100%;
+  max-width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  font-size: 14px;
+}
+.hub nav {
+  position: relative;
+}
+@media (max-width: 760px) {
+  .hub .hub-departure select {
+    width: 42vw;
+    max-width: 164px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .hub-departure label {
+    font-size: 0;
+  }
+  .hub-departure {
+    flex-wrap: nowrap;
+  }
+  .hub nav {
+    gap: 0;
+  }
+  .hub nav button {
+    flex: 1 0 auto;
+    font-size: clamp(10px, 3vw, 13px);
+    padding: 3px;
+  }
+  .hub article aside:empty {
+    display: none;
+  }
+  .hub-panel[data-section='catalog'] .hub-license,
+  .hub-panel[data-section='catalog'] .hub-tip {
+    display: none;
+  }
+  .hub-panel[data-section='catalog'] h1 {
+    display: none;
+  }
+  .hub-panel[data-section='catalog'] .hub-content {
+    padding-right: 0;
+  }
+  .hub-panel[data-section='catalog'] .hub-tag {
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 359px) {
+  .hub-brand {
+    display: none;
+  }
+  .hub-stats {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .hub .hub-departure select {
+    width: 40vw;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .hub-panel[data-section='aquarium'] {
+    top: 43%;
+  }
+}

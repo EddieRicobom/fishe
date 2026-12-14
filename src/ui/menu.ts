@@ -19,10 +19,10 @@ import {
   Ship,
   Volume2,
   VolumeX,
-  Waves,
   X,
   type IconNode,
 } from 'lucide';
+import logo from './fishe.png';
 import type { Settings } from '../core/types';
 import { pt as t } from '../data/pt';
 export const icon = (node: IconNode) => createElement(node).outerHTML;
@@ -33,17 +33,16 @@ export const small = (action: string, name: string, node: IconNode) =>
   `<button data-act="${action}" class="small" title="${name}" aria-label="${name}">${icon(node)}</button>`;
 export function title(saved: boolean, volume: number) {
   return `<section class="title">
- <div class="corner">${small('sound', t.sound, volume ? Volume2 : VolumeX)}${small('full', t.fullscreen, Maximize)}</div>
+ <div class="corner">${small('sound', t.sound, volume ? Volume2 : VolumeX)}${document.fullscreenEnabled ? small('full', t.fullscreen, Maximize) : ''}</div>
  <div class="opening ${saved ? 'saved' : ''}">
- <div class="emblem">${icon(Waves)}</div>
- <h1>${t.title}</h1>
+ <h1><img src="${logo}" alt="${t.title}"></h1>
  <div class="choices">
  ${saved ? button('resume', t.resume, Play, true) : ''}
  ${button('new', t.start, saved ? CirclePlus : Ship, !saved)}
  ${button('controls', t.controls, Gamepad2)}
  ${button('settings', t.settings, Settings2)}
  </div></div>
- <footer><button data-act="credits">${icon(Anchor)}${t.credits}</button><span>v0.2.0</span></footer>
+ <footer><button data-act="credits">${icon(Anchor)}${t.credits}</button><span>v0.3.0</span></footer>
  </section>`;
 }
 export function dialog(page: Page, s: Settings) {
@@ -63,7 +62,7 @@ export function dialog(page: Page, s: Settings) {
       button('settings', t.settings, Settings2) +
       button('exit', t.exit, LogOut);
   if (page === 'controls')
-    content = `<div class="manual">${t.help.map(([a, b]) => `<p><strong>${a}</strong>${b}</p>`).join('')}</div>`;
+    content = `<div class="manual">${(document.body.classList.contains('touch') ? t.touchHelp : t.help).map(([a, b]) => `<p><strong>${a}</strong>${b}</p>`).join('')}</div>`;
   if (page === 'credits') content = `<p>${t.thanks}</p><p>${t.made}</p>`;
   if (page === 'confirm')
     content =
@@ -73,7 +72,8 @@ export function dialog(page: Page, s: Settings) {
   if (page === 'settings')
     content = `<label>${t.quality}<select id="quality">${Object.entries(t.options)
       .map(
-        ([id, label]) => `<option value="${id}" ${s.quality === id ? 'selected' : ''}>${label}</option>`,
+        ([id, label]) =>
+          `<option value="${id}" ${s.quality === id ? 'selected' : ''}>${label}</option>`,
       )
       .join('')}</select></label>
  <label>${t.volume}<input id="masterVolume" type="range" min="0" max="1" step=".01" value="${s.masterVolume}"></label>

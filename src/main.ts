@@ -1,4 +1,5 @@
 import './ui/style.css';
+import { SwimInput, touchMode } from './ui/touch';
 import { Game } from './core/game';
 import { clamp } from './core/world';
 import type { ActionResult, Quality } from './core/types';
@@ -15,6 +16,12 @@ const ui = document.getElementById('ui')!,
   feedback = document.getElementById('feedback')!;
 const game = new Game(),
   audio = new Sound();
+const swim = new SwimInput();
+let rodPointer: number | undefined;
+document.body.classList.toggle(
+  'touch',
+  matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0,
+);
 const keys = new Set<string>();
 let world: World | undefined,
   hub: Hub,
@@ -37,6 +44,8 @@ function toast(text: string, life = 2800) {
   toastTimer = window.setTimeout(() => (feedback.textContent = ''), life);
 }
 function reset() {
+  swim.reset();
+  rodPointer = undefined;
   held = false;
   keys.clear();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -47,6 +56,7 @@ function mouse() {
     page ||
     game.state.scene !== 'dive' ||
     document.pointerLockElement ||
+    touchMode() ||
     !ui.requestPointerLock
   )
     return;
@@ -158,7 +168,8 @@ function button(action: string) {
       break;
     case 'full':
       if (document.fullscreenElement) void document.exitFullscreen();
-      else void document.documentElement.requestFullscreen().catch(() => {});
+      else if (document.fullscreenEnabled)
+        void document.documentElement.requestFullscreen().catch(() => {});
       break;
     case 'sound': {
       const s = game.state.settings;
@@ -225,10 +236,32 @@ on('click', (e) => {
   if (target.dataset.act) button(target.dataset.act);
 });
 on('pointerdown', (e) => {
+  if (e.pointerType === 'touch') document.body.classList.add('touch');
+  else if (e.pointerType === 'mouse' && !(e.target as HTMLElement).closest('[data-touch]'))
+    document.body.classList.remove('touch');
   if (e.button !== 0 || page || !playing) return;
   const btn = (e.target as HTMLElement).closest('button');
+  if (shown === 'dive' && (e.pointerType === 'touch' || btn?.dataset.touch)) {
+    if (btn && !btn.dataset.touch) return;
+    e.preventDefault();
+    const kind =
+      btn?.dataset.touch ??
+      (e.target as HTMLElement).closest<HTMLElement>('[data-touch]')?.dataset.touch ??
+      'look';
+    const surface = (e.target as HTMLElement).closest<HTMLElement>('[data-touch]') ?? ui;
+    if (kind === 'look' || kind === 'move' || kind === 'up' || kind === 'down')
+      swim.begin(e, kind, surface);
+    else if (kind === 'surface') act(game.surface());
+    else if (kind === 'fire') act(game.fire());
+    else if (kind === 'switch') act(game.switchWeapon());
+    else if (kind === 'dodge') act(game.dodge());
+    else if (kind === 'lure') act(game.distract());
+    return;
+  }
   if (btn && btn.dataset.act !== 'rod') return;
   if (shown === 'boat') {
+    if (held) return;
+    rodPointer = e.pointerId;
     held = true;
     act(game.rodAction());
   } else if (shown === 'dive') {
@@ -236,10 +269,28 @@ on('pointerdown', (e) => {
     act(game.fire());
   }
 });
-on('pointerup', () => (held = false));
-on('pointercancel', () => (held = false));
+function release(e: PointerEvent) {
+  swim.end(e.pointerId);
+  if (rodPointer === e.pointerId) {
+    held = false;
+    rodPointer = undefined;
+  }
+}
+on('pointerup', release);
+on('pointercancel', release);
+on('lostpointercapture', release);
+on('pointermove', (e) =>
+  swim.move(e, (dx, dy) => {
+    const speed = 0.0025 + game.state.settings.mouseSensitivity * 0.008;
+    yaw -= dx * speed;
+    pitch = clamp(pitch - dy * speed, -1.42, 1.42);
+  }),
+);
+on('contextmenu', (e) => {
+  if (playing && !page && shown !== 'hub') e.preventDefault();
+});
 on('mousemove', (e) => {
-  if (!playing || page || shown !== 'dive') return;
+  if (!playing || page || shown !== 'dive' || (touchMode() && !document.pointerLockElement)) return;
   const speed = 0.001 + game.state.settings.mouseSensitivity * 0.0048;
   if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
   yaw -= e.movementX * speed;
@@ -277,6 +328,11 @@ on('keydown', (e) => {
   }
 });
 on('keyup', (e) => keys.delete(e.code));
+on('resize', () => {
+  swim.reset();
+  held = false;
+  rodPointer = undefined;
+});
 on('blur', pause);
 on('pagehide', () => {
   if (playing) game.save();
@@ -306,10 +362,11 @@ function loop(now: number) {
     game.tick(dt, {
       yaw,
       pitch,
-      forward: pressed('KeyW') - pressed('KeyS'),
-      strafe: pressed('KeyD') - pressed('KeyA'),
-      vertical: pressed('Space') - Number(keys.has('KeyC') || keys.has('ControlLeft')),
-      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      forward: swim.forward + pressed('KeyW') - pressed('KeyS'),
+      strafe: swim.strafe + pressed('KeyD') - pressed('KeyA'),
+      vertical:
+        swim.vertical + pressed('Space') - Number(keys.has('KeyC') || keys.has('ControlLeft')),
+      sprint: swim.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight'),
       reel: held || keys.has('Space'),
     });
     events();

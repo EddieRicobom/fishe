@@ -220,8 +220,14 @@ export class Game {
     const eligible = species.filter(
       (fish) => fish.biome === 0 && fish.depth[0] <= 8 && fish.rarity <= 2,
     );
-    const fish = weightedSpecies(eligible, expedition, this.state.sightings, rng) ?? SPECIES.sardinha;
-    expedition.rod = { ...newRod(), phase: 'waiting', timer: rng.range(2.1, 4.2), speciesId: fish.id };
+    const fish =
+      weightedSpecies(eligible, expedition, this.state.sightings, rng) ?? SPECIES.sardinha;
+    expedition.rod = {
+      ...newRod(),
+      phase: 'waiting',
+      timer: rng.range(2.1, 4.2),
+      speciesId: fish.id,
+    };
     return this.report('cast', text.cast);
   }
 
@@ -275,7 +281,10 @@ export class Game {
     if (!target) return this.report('miss', weapon === 'net' ? text.netMiss : text.harpoonMiss);
     if ('kind' in target) {
       repel(target, player.position);
-      return this.report('repel', text.repelled, { position: target.position, predator: target.kind });
+      return this.report('repel', text.repelled, {
+        position: target.position,
+        predator: target.kind,
+      });
     }
     target.health -= weapon === 'harpoon' ? (this.state.equipment.harpoon >= 2 ? 2 : 1) : 2;
     if (target.health > 0) {
@@ -309,9 +318,13 @@ export class Game {
     const player = this.state.expedition?.player;
     if (!player || this.state.scene !== 'dive') return fail(text.equipRequiresDive);
     player.weapon = player.weapon === 'harpoon' ? 'net' : 'harpoon';
-    return this.report('notice', player.weapon === 'net' ? text.netEquipped : text.harpoonEquipped, {
-      weapon: player.weapon,
-    });
+    return this.report(
+      'notice',
+      player.weapon === 'net' ? text.netEquipped : text.harpoonEquipped,
+      {
+        weapon: player.weapon,
+      },
+    );
   }
 
   dodge(): ActionResult {
@@ -395,7 +408,7 @@ export class Game {
     const momentum = player.invulnerability > 0.3 && player.dodgeCooldown > 1.05 ? 2.5 : 6.2;
     const velocity = scale(
       normalize(desired),
-      attributes.speed * (sprint ? 1.78 : 1) * (1 - load * 0.25),
+      Math.min(1, length(desired)) * attributes.speed * (sprint ? 1.78 : 1) * (1 - load * 0.25),
     );
     player.velocity = add(player.velocity, scale(sub(velocity, player.velocity), dt * momentum));
     player.position = keepInWater(
