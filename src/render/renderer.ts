@@ -264,6 +264,9 @@ export class World {
     } else if (e.position && ['damage', 'repel', 'dodge', 'distract', 'catch'].includes(e.type))
       this.drifts.burst(e.position, 30);
   }
+  bobScreen() {
+    return this.screen(this.line.waterAnchor);
+  }
   screen(p: Vec3) {
     const v = vec().copy(p).project(this.camera);
     return {

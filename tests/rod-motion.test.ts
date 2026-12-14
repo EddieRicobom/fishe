@@ -34,6 +34,8 @@ it('sincroniza o salto com a boia e mantém o contato com o mar em movimento red
   rod.tension = 0.6;
   rig.update(1, rod, () => 0.1, 0.05, boat, false, true);
   expect(rig.bob.position.y).toBeGreaterThan(0.75);
+  expect(rig.waterAnchor.y).toBeCloseTo(0.16);
+  expect(rig.waterAnchor.x).toBeCloseTo(rig.bob.position.x);
   rig.update(1, rod, () => 0.1, 0.05, boat, true, true);
   expect(rig.bob.position.y).toBeCloseTo(0.16);
   expect(rig.splash).toBeGreaterThan(1);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tensionZone } from '../src/core/rod';
 import { Game } from '../src/core/game';
 import { conditionsMatch, createFish } from '../src/core/fish';
 import { decodeSave, SAVE_KEY, SAVE_VERSION } from '../src/core/save';
@@ -157,6 +158,32 @@ describe('expedição', () => {
     wait(game, 1);
     expect(expedition.hour).toBeGreaterThan(18);
     expect(expedition.fish.some((fish) => fish.speciesId === 'mosaico')).toBe(true);
+  });
+
+  it('move a faixa da boia e acelera a captura no centro dourado', () => {
+    const game = new Game(new MemoryStorage(), 52);
+    game.startExpedition();
+    game.rodAction();
+    wait(game, 4.3);
+    game.rodAction();
+    const rod = active(game).rod;
+    const initial = rod.targetMin;
+    game.tick(0.4);
+    expect(rod.targetMin).toBeGreaterThan(initial);
+    expect(rod.targetMax - rod.targetMin).toBeCloseTo(0.4);
+    expect(tensionZone(rod)).toBe('low');
+    const advance = (offset: number) => {
+      rod.tension = (rod.targetMin + rod.targetMax) / 2 + offset;
+      rod.progress = 0;
+      game.tick(0.01, { reel: true });
+      return rod.progress;
+    };
+    const green = advance(-0.14);
+    expect(tensionZone(rod)).toBe('safe');
+    expect(advance(0)).toBeGreaterThan(green);
+    expect(tensionZone(rod)).toBe('perfect');
+    advance(0.23);
+    expect(tensionZone(rod)).toBe('high');
   });
 
   it('quebra a linha ao manter pressão e permite relançar', () => {

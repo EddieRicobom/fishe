@@ -662,6 +662,7 @@ export class FishingLine {
   private lineStart = vec();
   private lineEnd = vec();
   private bobTarget = vec();
+  readonly waterAnchor = vec();
   private bend: ReturnType<typeof flexBlank>;
   private spray = new Spray();
   private phase?: RodState['phase'];
@@ -840,9 +841,12 @@ export class FishingLine {
         const p = this.bob.position;
         p.x = T.MathUtils.lerp(p.x, x, ease);
         p.z = T.MathUtils.lerp(p.z, z, ease);
+        // Follow the waterline so jumps never throw the meter out of view.
+        const water = height(p.x, p.z) + 0.06;
+        const follow = changed ? 1 : 1 - Math.exp(-9 * dt);
+        this.waterAnchor.lerp(this.bobTarget.set(p.x, water, p.z), follow);
         p.y =
-          height(p.x, p.z) +
-          0.06 +
+          water +
           this.lift +
           motion *
             (bite ? 0.14 * Math.sin(20 * t) - 0.055 : reel ? 0.07 * Math.sin(21 * fight) : 0);
