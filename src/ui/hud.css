@@ -85,6 +85,39 @@
   padding: 13px 19px;
   justify-content: center;
 }
+.hud .fishing .bait[hidden],
+.hud #rodTarget[hidden] {
+  display: none;
+}
+.hud #rodTarget:not(.small) {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 6px 9px;
+  border: 1px solid #8bead880;
+  border-radius: 14px;
+  color: var(--mint);
+  background: #061f2be6;
+  gap: 8px;
+}
+.hud #rodTarget svg {
+  width: 18px;
+  flex: none;
+}
+.hud #rodTarget:not(.small):hover {
+  background: #165061;
+}
+.hud .fishing:has(#rodTarget:not([hidden])) {
+  padding-top: 10px;
+}
+@media (max-height: 420px) {
+  .touch .hud .fishing:has(#rodTarget:not([hidden])) .rod-description {
+    display: none;
+  }
+  .touch .hud #rodTarget:not([hidden]) {
+    margin-bottom: 6px;
+  }
+}
 .hud #rod {
   width: 100%;
   border-radius: 30px;

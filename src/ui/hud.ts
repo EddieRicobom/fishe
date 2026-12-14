@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Anchor,
   Backpack,
   Clock3,
@@ -16,10 +17,12 @@ import { touchMode, touchPad } from './touch';
 import { pt as t } from '../data/pt';
 import { keyName } from '../core/controls';
 import type { Game } from '../core/game';
-import { BITE_SECONDS, PERFECT_SHARE, tensionZone } from '../core/rod';
+import { biteWindow, PERFECT_SHARE, tensionZone } from '../core/rod';
 import { SPECIES } from '../core/fish';
 import { distance, biomeAt, SEAFLOOR_DEPTH, SHELTERS } from '../core/world';
-import { giantOf, guideText, isGiant } from '../data/big-catches';
+import { tierName } from '../core/economy';
+import { emptyFight, rodFight } from '../core/rod-fight';
+import { catchName, rodPredator, giantOf, guideText, isGiant } from '../data/big-catches';
 import { BOSSES } from '../data/bosses';
 import { BAITS, WEATHER, BIOMES } from '../data/progression';
 import type { ControlAction, Settings } from '../core/types';
@@ -27,6 +30,8 @@ import type { World } from '../render/renderer';
 import { icon, small } from './menu';
 import './hud.css';
 
+const fishMotion = emptyFight();
+const weightFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const nodes = new Map<string, HTMLElement>();
 let surfaceButton: HTMLButtonElement | null = null;
 const key = (s: string) => `<kbd>${s}</kbd>`;
@@ -68,6 +73,7 @@ export function hud(dive: boolean, settings: Settings) {
  </div>
  <div class="fishing glass">
  <div class="bait">${icon(Fish)}<span id="bait"></span></div>
+ <button id="rodTarget" data-act="rod-target" hidden><span id="targetName"></span>${icon(ArrowLeftRight)}${key(k('weapon'))}</button>
  <p class="rod-description"><span id="rodHint" aria-live="polite"></span></p>
  <button id="rod" class="gold" data-act="rod" aria-describedby="rodHint">${icon(FishingRod)}<span id="rodLabel"></span>${key(k('rod'))}</button></div>
  <div class="hud-row routes"><button data-act="dive">${icon(Waves)}${hint(k('interact'), t.dive)}</button><button data-act="port">${icon(Anchor)}${hint(k('port'), t.port)}</button></div>`;
@@ -105,17 +111,41 @@ export function updateHud(game: Game, world: World, reel: boolean) {
     const rod = exp.rod;
     const [label, desc] = t.rod[rod.phase];
     const touch = touchMode();
-    set('bait', BAITS[exp.bait].name);
+    const tier = game.state.equipment.rod;
+    const occupied = exp.haul.some(isGiant);
+    const target = el('rodTarget');
+    target.hidden = tier < 2 || occupied || !['idle', 'landed', 'lost'].includes(rod.phase);
+    const bait = el('bait');
+    bait.parentElement!.hidden = !target.hidden;
+    if (!target.hidden) {
+      const name = rodPredator(rod.targetId)?.name ?? 'Costa';
+      set('targetName', 'Vara ' + tierName(tier) + ' · Alvo: ' + name);
+    } else if (rod.phase === 'reeling') {
+      set(
+        'bait',
+        catchName(rod.speciesId ?? '') + ' · ' + rodFight(rod, fishMotion).length + ' cm',
+      );
+    } else
+      set(
+        'bait',
+        occupied
+          ? 'Boia ocupada · Costa'
+          : (rodPredator(rod.targetId)?.name ?? BAITS[exp.bait].name),
+      );
     set('rodLabel', label);
     set(
       'rodHint',
       rod.result
-        ? `${SPECIES[rod.result.speciesId].name} · ${rod.result.length} cm · ${rod.result.weight} kg`
-        : rod.phase === 'idle'
-          ? t.rodCast(touch ? undefined : k('rod'))
-          : rod.phase === 'bite'
-            ? t.rodStrike(touch ? undefined : k('rod'))
-            : desc,
+        ? `${catchName(rod.result.speciesId)} · ${rod.result.length} cm · ${weightFormat.format(rod.result.weight)} kg`
+        : rod.phase === 'idle' && tier > 1 && !occupied
+          ? BAITS[exp.bait].name +
+            ' · ' +
+            (rod.targetId ? 'Um gigante por viagem.' : 'Troque o alvo para pescar predadores.')
+          : rod.phase === 'idle'
+            ? t.rodCast(touch ? undefined : k('rod'))
+            : rod.phase === 'bite'
+              ? t.rodStrike(touch ? undefined : k('rod'))
+              : desc,
     );
     const button = el('rod');
     if (button.dataset.phase !== rod.phase) button.dataset.phase = rod.phase;
@@ -129,7 +159,7 @@ export function updateHud(game: Game, world: World, reel: boolean) {
       el('biteCue').hidden = !bite;
       if (bite) {
         set('biteTime', `${Math.max(0, rod.timer).toFixed(1).replace('.', ',')} s`);
-        cue.style.setProperty('--remaining', (rod.timer / BITE_SECONDS) * 100 + '%');
+        cue.style.setProperty('--remaining', (rod.timer / biteWindow(rod)) * 100 + '%');
       }
     }
     const tug = el('tug');
@@ -138,7 +168,13 @@ export function updateHud(game: Game, world: World, reel: boolean) {
       const zone = tensionZone(rod);
       if (tug.dataset.zone !== zone) tug.dataset.zone = zone;
       button.classList.toggle('reeling', reel);
-      set('rodAdvice', t.rodAdvice[zone]);
+      const advice =
+        rod.tension < 0.12
+          ? 'Segure!'
+          : zone === 'high' || rod.tension > 0.84
+            ? 'Solte!'
+            : t.rodAdvice[zone];
+      set('rodAdvice', advice);
       const percent = (value: number) => Math.round(value * 100);
       const range = t.rodRange(percent(rod.targetMin), percent(rod.targetMax));
 

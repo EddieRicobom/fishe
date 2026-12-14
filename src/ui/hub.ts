@@ -118,15 +118,21 @@ export class Hub {
       <div class="giant-grid">${giants
         .map((g, i) => {
           const entry = s.catalog[g.id];
-          const unlocked = s.equipment.net >= g.tier;
+          const canUseRod = g.tier < 5;
+          const equipment =
+            s.equipment.net >= g.tier
+              ? 'Rede pronta'
+              : canUseRod && s.equipment.rod >= g.tier
+                ? 'Vara pronta'
+                : (canUseRod ? 'Vara ou rede ' : 'Rede ') + tierName(g.tier);
           return `<section class="giant-file ${entry ? 'logged' : ''}">
         <div class="giant-art" style="background-position:${(i % 3) * 50}% ${i < 3 ? 0 : 100}%"></div>
-        <small>${entry ? 'Registrado' : unlocked ? 'Rede pronta' : 'Rede ' + tierName(g.tier)}</small>
+        <small>${entry ? 'Registrado' : equipment}</small>
         <strong>${g.name}</strong><span>${g.habitat}</span>
         ${entry ? `<b>${entry.maxLength} cm · ${entry.maxWeight.toLocaleString('pt-BR')} kg</b>` : ''}</section>`;
         })
         .join('')}</div>
-     ${btn('Ver rede na oficina', 'seeNet')}</section>`;
+     ${btn('Ver vara e rede na oficina', 'seeNet')}</section>`;
   }
   private list() {
     const s = this.game.state;
@@ -326,7 +332,9 @@ export class Hub {
           `<button class="guide-entry" data-action="giants"><span class="giant-art"></span><span><small>Guia de campo · ${giants.filter((g) => s.catalog[g.id]).length}/6</small>Gigantes do mar</span>${icon(ArrowRight)}</button>` +
           `<div class="hub-tag">${t.equipment}</div>` +
           entries(EQUIPMENT)
-            .sort(([a], [b]) => Number(b === 'net') - Number(a === 'net'))
+            .sort(
+              ([a], [b]) => Number(b === 'rod' || b === 'net') - Number(a === 'rod' || a === 'net'),
+            )
             .map(([id, e]) => {
               const tier = s.equipment[id],
                 cost = e.costs[tier - 1],

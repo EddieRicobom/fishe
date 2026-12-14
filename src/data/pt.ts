@@ -3,7 +3,7 @@ import type { ControlAction, BossPhase } from '../core/types';
 
 export const pt = {
   title: 'Fishe',
-  version: 'v0.6.1',
+  version: 'v0.7.0',
   start: 'Novo jogo',
   resume: 'Continuar',
   settings: 'Configurações',
@@ -82,7 +82,7 @@ export const pt = {
     ],
     [
       'No barco',
-      `Clique ou pressione ${keyName(b.rod)} para lançar e fisgar. Segure para recolher, solte para aliviar. Mantenha o marcador na faixa verde ao lado da boia. No centro dourado, a captura avança mais rápido.`,
+      `Clique ou pressione ${keyName(b.rod)} para lançar e fisgar. Segure para recolher, solte para aliviar. Mantenha o marcador na faixa verde ao lado da boia. No centro dourado, a captura avança mais rápido. Evite deixar a linha frouxa. Na Oficina, melhore a vara e use ${keyName(b.weapon)} ou toque no alvo para escolher um predador.`,
     ],
     [
       'No mergulho',
@@ -138,7 +138,7 @@ export const pt = {
     idle: ['Lançar a linha', ''],
     waiting: ['Aguardando a mordida…', 'Observe a boia e espere o sinal.'],
     bite: ['Fisgar agora!', ''],
-    reeling: ['Recolher a linha', 'Segure para subir. Solte para descer. Mire no dourado!'],
+    reeling: ['Recolher a linha', 'Segure e solte em pulsos. Evite os extremos e mire no dourado!'],
     landed: ['Pescar de novo', 'Captura na bolsa. Continue ou volte ao cais.'],
     lost: ['Tentar de novo', 'O peixe escapou. Lance a linha novamente.'],
   },

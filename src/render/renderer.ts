@@ -527,12 +527,13 @@ export class World {
       this.line.update(t, rod, height, dt, this.boat, calm, pulling);
       cam.position.set(5.02 + portrait * 6.8, 2.72 + portrait * 3.35, 7.64 + portrait * 1.8);
       this.tmpLook.set(
-        3.4 - portrait * 0.28 + this.line.framing * 0.16,
+        3.4 - portrait * 0.28 + this.line.framing * (0.16 + portrait * 1.24),
         1.66 - portrait * 2.23,
         -0.42,
       );
       // A tall screen needs enough horizontal space for the stern and the cast.
-      const framing = clamp(0.53 / cam.aspect, 1, 1.45) * (1 + this.line.framing * 0.11);
+      const framing =
+        clamp(0.53 / cam.aspect, 1, 1.45) * (1 + this.line.framing * (0.11 + portrait * 0.09));
       if (framing > 1) cam.position.sub(this.tmpLook).multiplyScalar(framing).add(this.tmpLook);
       cam.lookAt(this.tmpLook);
       u.bob.value.copy(this.line.waterAnchor);

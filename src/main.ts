@@ -306,6 +306,9 @@ function button(action: string) {
       paintModal();
       toast('Controles restaurados.');
       break;
+    case 'rod-target':
+      act(game.cycleRodTarget());
+      break;
     case 'pause':
       pause();
       break;
@@ -501,6 +504,7 @@ on('keydown', (e) => {
     if (isCode(e.code, 'interact')) act(game.startDive());
     else if (isCode(e.code, 'port')) act(game.returnToHub());
     else if (isCode(e.code, 'rod')) act(game.rodAction());
+    else if (isCode(e.code, 'weapon') && game.state.equipment.rod>1) act(game.cycleRodTarget());
   } else {
     if (isCode(e.code, 'interact')) act(game.surface());
     if (isCode(e.code, 'weapon')) act(game.switchWeapon());
