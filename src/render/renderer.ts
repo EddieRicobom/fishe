@@ -1,3 +1,4 @@
+import { tide } from './strata';
 import * as T from 'three';
 import { terrain, blocksSight } from '../core/terrain';
 import { SPECIES } from '../core/fish';
@@ -15,7 +16,10 @@ import { makeFish, makeSchool, updateFishTime } from './fish';
 const forward = vec(1, 0, 0);
 const fogDay = new T.Color(0x025f80),
   fogNight = new T.Color(0x0b345a),
-  abyss = new T.Color(0x101745);
+  abyss = new T.Color(0x101745),
+  kelp = new T.Color(0x065145),
+  vents = new T.Color(0x441e21),
+  trench = new T.Color(0x070e2a);
 const tiers = { low: 0, medium: 1, high: 2 };
 class FishPool {
   root = new T.Group();
@@ -57,6 +61,9 @@ class FishPool {
   }
 }
 export class World {
+  private view = new T.Frustum();
+  private clip = new T.Matrix4();
+  private bounds = new T.Sphere(new T.Vector3(), 2.2);
   private renderer: T.WebGLRenderer;
   private look: Look;
   private camera = new T.PerspectiveCamera(52, 1, 0.055, 180);
@@ -167,7 +174,10 @@ export class World {
     if (requested === 'auto' && dt > 0) {
       this.frames++;
       this.elapsed += dt;
-      if (this.elapsed > 4) {
+      if (
+        this.elapsed > 4 ||
+        (this.frames >= 4 && this.elapsed / this.frames > 0.08 && this.level > 0)
+      ) {
         const fps = this.frames / this.elapsed;
         this.level = clamp(this.level + (fps < 43 ? -1 : fps > 58 ? 1 : 0), 0, 2);
         this.elapsed = this.frames = 0;
@@ -256,7 +266,7 @@ export class World {
     this.ocean.sky.visible = this.boat.visible = !under;
     this.line.root.visible = boat;
     this.diver.root.visible = dive;
-    this.school.object.visible = dive && this.level !== 0;
+    this.school.object.visible = dive && depth < 44 && this.level !== 0;
     if (this.reef) this.reef.visible = under;
     u.time.value = fx.time.value = t;
     u.day.value = day;
@@ -280,7 +290,17 @@ export class World {
     if (this.shot <= 0) {
       this.net.visible = this.ray.visible = false;
     } else this.net.scale.setScalar((0.34 - this.shot) * 4);
-    this.fog.color.copy(fogNight).lerp(fogDay, day).lerp(abyss, deep);
+    tide(t);
+    const forest = T.MathUtils.smoothstep(depth, 40, 49),
+      thermal = T.MathUtils.smoothstep(depth, 59, 67),
+      midnight = T.MathUtils.smoothstep(depth, 77, 86);
+    this.fog.color
+      .copy(fogNight)
+      .lerp(fogDay, day)
+      .lerp(abyss, deep)
+      .lerp(kelp, forest)
+      .lerp(vents, thermal)
+      .lerp(trench, midnight);
     if (!under) this.fog.color.set(0x88bdd4).lerp(new T.Color(0x567394), rain ? 0.7 : 1 - day);
     this.fog.density = under ? 0.038 + 0.016 * deep : rain ? 0.024 : 0.013;
     this.scene.background = this.fog.color;
@@ -293,12 +313,20 @@ export class World {
     if (under) this.sun.target.position.copy(dive && p ? p.position : vec(0, -7, -4));
     this.sun.position.copy(this.sun.target.position).add(under ? vec(7, 20, -5) : vec(15, 11, 6));
     this.sun.color.set(under ? 0xfff5da : 0x92bfff);
+    if (under)
+      this.sun.color
+        .lerp(kelp, deep * 0.55)
+        .lerp(new T.Color(0xb6ffd6), forest)
+        .lerp(new T.Color(0xff8956), thermal)
+        .lerp(new T.Color(0x659bff), midnight);
     if (!under)
       this.sun.color
         .lerp(new T.Color(0xffedc6), day)
         .lerp(new T.Color(0xff9760), u.dusk.value * 0.85);
-    this.fill.intensity = under ? 0.58 + fx.light.value * 0.46 : 0.21 + day * 0.53;
-    this.sun.intensity = under ? 0.63 + fx.light.value * 4.05 : 0.36 + day * (rain ? 1.21 : 3.48);
+    this.fill.intensity = under ? 0.58 + forest * 0.68 + fx.light.value * 0.46 : 0.21 + day * 0.53;
+    this.sun.intensity = under
+      ? 0.63 + fx.light.value * 4.05 + forest * 0.83
+      : 0.36 + day * (rain ? 1.21 : 3.48);
     u.projection.value.set(boat ? 0.527 : 0.596, boat ? 0.091 : 0.027);
     const height = (x: number, z: number) => waterLevel(x, z, t, u.rain.value);
     this.buoyancy.update(dt, height);
@@ -315,25 +343,51 @@ export class World {
       const dir = vec().copy(direction(p.yaw, p.pitch));
       cam.position.copy(p.position).addScaledVector(dir, -4.15);
       cam.position.add(vec(1.27, 0.8, 0).applyAxisAngle(vec(0, 1, 0), p.yaw));
-      cam.position.y = clamp(cam.position.y, -44.6, -0.38);
+      cam.position.y = clamp(cam.position.y, -100.6, -0.38);
       cam.lookAt(
         vec()
           .copy(p.position)
           .addScaledVector(dir, 5.2)
           .add(vec(0, -0.29, 0)),
       );
+      cam.updateMatrixWorld();
+      this.view.setFromProjectionMatrix(
+        this.clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+      );
       // Avoid putting an opaque rock between the diver and their shoulder camera.
       terrain.forEach((rock, i) => {
-        this.reef!.children[i + 1].visible =
+        const group = this.reef!.children[i + 1];
+        group.visible =
           Math.hypot(rock.x - p.position.x, rock.z - p.position.z) < [25, 35, 45][this.level] &&
           !blocksSight(p.position, cam.position, rock, 0.24);
+        if (group.visible) {
+          group.children[0].visible = depth < 68;
+          group.children[1].visible = depth < 63;
+          for (let j = 0; j < 3; j++) {
+            const layer = group.children[j + 2];
+            const range = Math.hypot(rock.x - p.position.x, rock.z - p.position.z);
+            layer.visible =
+              Math.abs(depth - 53 - 19 * j) < [19, 24, 28][this.level] &&
+              range < [21, 27, 33][this.level];
+            layer.children[1].visible = i % 3 !== 1 && range < [13, 18, 24][this.level];
+          }
+        }
       });
       this.school.object.position.set(-4, deep > 0.5 ? -32 : -4.5, -12);
-      this.school.update(t, dt);
+      if (this.school.object.visible) this.school.update(t, dt);
       for (const f of [...exp.fish, ...exp.predators]) {
         const d = distance(f.position, p.position);
         if (d > [19, 26, 32][this.level]) continue;
-        const id = 'speciesId' in f ? f.speciesId : f.kind === 'territorial' ? 'shark' : 'eel';
+        this.bounds.center.copy(f.position);
+        if (!this.view.intersectsSphere(this.bounds)) continue;
+        const id =
+          'speciesId' in f
+            ? f.speciesId
+            : f.kind === 'territorial'
+              ? 'shark'
+              : f.kind === 'stalker'
+                ? 'barracuda-ghost'
+                : 'eel';
         const model = this.pool.get(id);
         const size = SPECIES[id]?.size[1];
         model.position.copy(f.position);
@@ -346,7 +400,11 @@ export class World {
       }
       if (exp.distraction) this.drifts.burst(exp.distraction.position, 2);
     } else if (tank) {
-      if (this.reef) this.reef.children.forEach((group) => (group.visible = true));
+      if (this.reef)
+        this.reef.children.forEach((group) => {
+          group.visible = true;
+          group.children.forEach((child, i) => (child.visible = i < 2));
+        });
       cam.position.set(2, -6, -1);
       cam.lookAt(2, -6, -8);
       tank.forEach((id, i) => {

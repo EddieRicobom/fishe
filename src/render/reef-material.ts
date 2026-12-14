@@ -41,7 +41,7 @@ export function marineSurface(tex: T.Texture, colonies: T.Texture, flora = false
   const material = new T.MeshStandardMaterial({
     roughness: 0.91,
     vertexColors: true,
-    side: T.DoubleSide,
+    side: flora ? T.DoubleSide : T.FrontSide,
   });
   material.customProgramCacheKey = () => `reef-${flora}-${deep}`;
   material.onBeforeCompile = (shader) => {
@@ -83,7 +83,8 @@ export function marineSurface(tex: T.Texture, colonies: T.Texture, flora = false
     vec3 c=reefPos*.32;
     float cover=smoothstep(-.5,.52,sin(c.x*3.+sin(c.y*4.))+cos(c.z*4.8-c.y*2.)+reefNorm.y*.8);
     cover*=smoothstep(-22.,-9.,reefPos.y)*smoothstep(-.43,.24,reefNorm.y);
-    vec3 polyps=texture2D(colonies,c.xy).rgb*w.z+texture2D(colonies,c.xz).rgb*w.y+texture2D(colonies,c.zy).rgb*w.x;
+    vec3 polyps=vec3(0.);
+    if(reefPos.y > -22.) polyps=texture2D(colonies,c.xy).rgb*w.z+texture2D(colonies,c.xz).rgb*w.y+texture2D(colonies,c.zy).rgb*w.x;
     float relief=dot(grain,vec3(.28,.64,.08));
     vec3 base=diffuseColor.rgb;
     float algae=smoothstep(-.05,.93,reefNorm.y);

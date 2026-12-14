@@ -22,6 +22,18 @@ Escolha a isca e o horário na estação. No barco, lance a linha e espere a mor
 
 A barra de fôlego se recupera perto da superfície. Em caso de resgate, o catálogo e o XP são preservados. **Novo jogo** pede confirmação antes de substituir uma partida. Para ajustar volume, sensibilidade, movimento e qualidade gráfica, abra **Configurações** no menu ou na pausa.
 
+## Fase 2
+
+São 81 espécies, incluindo 12 anômalas, e três tipos de predadores. Cada licença exige a anterior. Confira o próximo objetivo no cais e inicie outra expedição depois de instalar as melhorias.
+
+| A partir de | Bioma | Requisitos adicionais |
+| --- | --- | --- |
+| 0 m | Recife Costeiro | Inicial |
+| 20 m | Zona Crepuscular | Nível 2, Oficina, Sala de Pesquisa e Cilindro II |
+| 44 m | Floresta de Algas | Nível 3, Cilindro III e Lanterna II |
+| 62 m | Fontes Hidrotermais | Nível 4 e Lanterna III |
+| 80 m | Fossa Abissal | Nível 5 e Nadadeiras III |
+
 ## Desenvolvimento e testes
 
 Use Node.js 24 e npm. Para desenvolver, execute `npm install` e `npm run dev`. Abra a URL indicada pelo Vite. A instalação reproduzível no CI usa `npm ci`.

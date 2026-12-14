@@ -1,3 +1,4 @@
+import { strata } from './strata';
 import * as T from 'three';
 import { Part, random, vec, type XYZ } from './shapes';
 import { terrain } from '../core/terrain';
@@ -90,14 +91,14 @@ export function reef(tex: T.Texture, colonies: T.Texture) {
   const root = new T.Group(),
     rand = random(1681);
   const base = new Part();
-  base.box(0x416580, [0, -46, 0], [180, 2, 180]);
+  base.box(0x416580, [0, -102, 0], [180, 2, 180]);
   for (let i = 0; i < 55; i++) {
     const a = i * 2.4,
       r = 49 + rand() * 5;
     base.rock(
       0x294e63,
-      [Math.cos(a) * r, -39, Math.sin(a) * r],
-      [6, 8 + rand() * 29, 9],
+      [Math.cos(a) * r, -67, Math.sin(a) * r],
+      [6, 38 + rand() * 29, 9],
       [0.06, a, 0.1],
       1,
     );
@@ -108,6 +109,7 @@ export function reef(tex: T.Texture, colonies: T.Texture) {
   bottom.material = rockMaterial;
   bottom.receiveShadow = true;
   root.add(bottom);
+  const belts = [0, 1, 2].map((i) => strata(i, rockMaterial));
   const gardens = [
     garden(false, 33, tex, colonies),
     garden(false, 77, tex, colonies),
@@ -173,6 +175,14 @@ export function reef(tex: T.Texture, colonies: T.Texture) {
     mesh.material = rockMaterial;
     mesh.receiveShadow = mesh.castShadow = true;
     group.add(mesh, lod);
+    for (const [index, layer] of belts.entries()) {
+      const segment = layer.clone();
+      segment.position.y = -53 - 19 * index - y;
+      segment.rotation.y = a;
+      segment.scale.set(radius, 1, radius);
+      if (i % 3 === 1) segment.children[1].visible = false;
+      group.add(segment);
+    }
     group.position.set(x, y, z);
     root.add(group);
   }
