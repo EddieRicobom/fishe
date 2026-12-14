@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RodState } from '../core/types';
 import { boatMaterials, type BoatMaterials } from './boat-materials';
+import { flexBlank, Spray } from './rod-motion';
 import { random, vec, type XYZ } from './shapes';
 
 type Finish = keyof BoatMaterials;
@@ -13,7 +14,12 @@ class Assembly {
 
   constructor(private readonly materials: BoatMaterials) {}
 
-  add(finish: Finish, source: T.BufferGeometry, position: XYZ = [0, 0, 0], rotation: XYZ = [0, 0, 0]) {
+  add(
+    finish: Finish,
+    source: T.BufferGeometry,
+    position: XYZ = [0, 0, 0],
+    rotation: XYZ = [0, 0, 0],
+  ) {
     const geometry = source.index ? source.toNonIndexed() : source;
     if (geometry !== source) source.dispose();
     geometry
@@ -43,7 +49,10 @@ class Assembly {
     const tip = vec(...b);
     const direction = tip.clone().sub(base);
     if (direction.lengthSq() < 1e-9) return;
-    const rotation = new T.Quaternion().setFromUnitVectors(vec(0, 1), direction.clone().normalize());
+    const rotation = new T.Quaternion().setFromUnitVectors(
+      vec(0, 1),
+      direction.clone().normalize(),
+    );
     const geometry = new T.CylinderGeometry(end, start, direction.length(), sides).applyQuaternion(
       rotation,
     );
@@ -71,7 +80,12 @@ class Assembly {
     radial = 12,
     tubes = 48,
   ) {
-    this.add(finish, new T.TorusGeometry(radius, thickness, radial, tubes, length), center, rotation);
+    this.add(
+      finish,
+      new T.TorusGeometry(radius, thickness, radial, tubes, length),
+      center,
+      rotation,
+    );
   }
 
   shell(finish: Finish, a: XYZ, b: XYZ, c: XYZ, d: XYZ) {
@@ -269,7 +283,12 @@ function cabin(materials: BoatMaterials) {
     a.box('ivory', [-0.745, 2.092, 0.812 * side], [2.12, 0.161, 0.104], 0.022);
     for (let i = 0; i < 4; i++) {
       const x = -1.745 + 0.664 * i;
-      a.box('ivory', [x, 1.737, 0.804 * side], [i === 0 || i === 3 ? 0.138 : 0.103, 0.65, 0.115], 0.018);
+      a.box(
+        'ivory',
+        [x, 1.737, 0.804 * side],
+        [i === 0 || i === 3 ? 0.138 : 0.103, 0.65, 0.115],
+        0.018,
+      );
     }
     for (let i = 0; i < 3; i++) {
       const x = -1.418 + 0.664 * i;
@@ -290,7 +309,8 @@ function cabin(materials: BoatMaterials) {
         for (const y of [1.49, 2.008])
           a.rod('steel', [x + dx, y, 0.886 * side], [x + dx, y, 0.893 * side], 0.01, 0.009, 8);
       }
-      if (i === 1) a.box('steel', [x + 0.158, 1.541, z + 0.025 * side], [0.09, 0.019, 0.019], 0.007);
+      if (i === 1)
+        a.box('steel', [x + 0.158, 1.541, z + 0.025 * side], [0.09, 0.019, 0.019], 0.007);
     }
   }
   a.box('ivory', [-1.781, 1.151, 0], [0.106, 0.622, 1.54], 0.028);
@@ -415,16 +435,25 @@ function cleat(a: Assembly, x: number, y: number, z: number) {
   a.rod('steel', [x + 0.062, y + 0.012, z], [x + 0.056, y + 0.081, z], 0.021);
   a.rod('steel', [x - 0.128, y + 0.077, z], [x + 0.128, y + 0.077, z], 0.02, 0.02);
   for (const end of [-1, 1])
-    a.rod('iron', [x + end * 0.094, y + 0.015, z], [x + end * 0.094, y + 0.028, z], 0.013, 0.012, 6);
+    a.rod(
+      'iron',
+      [x + end * 0.094, y + 0.015, z],
+      [x + end * 0.094, y + 0.028, z],
+      0.013,
+      0.012,
+      6,
+    );
 }
 
 function coil(a: Assembly, x: number, y: number, z: number, size: number) {
   for (let i = 0; i < 5; i++) {
-    a.ring('rope', [x + 0.011 * Math.sin(i * 2.0), y + 0.012 * i, z], size - 0.016 * (i % 3), 0.014, [
-      pi / 2,
-      0,
-      i * 0.72,
-    ]);
+    a.ring(
+      'rope',
+      [x + 0.011 * Math.sin(i * 2.0), y + 0.012 * i, z],
+      size - 0.016 * (i % 3),
+      0.014,
+      [pi / 2, 0, i * 0.72],
+    );
   }
   a.hose(
     'rope',
@@ -633,6 +662,20 @@ export class FishingLine {
   private lineStart = vec();
   private lineEnd = vec();
   private bobTarget = vec();
+  private bend: ReturnType<typeof flexBlank>;
+  private spray = new Spray();
+  private phase?: RodState['phase'];
+  private elapsed = 0;
+  private lift = 0;
+  private angle = 0.48;
+  private airborne = false;
+  private castFrom = vec();
+  splash = 0;
+  reset() {
+    this.phase = undefined;
+    this.tension = this.lift = 0;
+    this.spray.update(1, () => 0, true);
+  }
 
   constructor() {
     const m = boatMaterials();
@@ -663,7 +706,16 @@ export class FishingLine {
       const radius = 0.036 * (1 - t) + 0.01;
       const ring = mount.clone().add(vec(0.007, 0.018 - 0.008 * t, 0));
       rod.rod('steel', mount.toArray(), ring.toArray(), 0.008 - 0.005 * t);
-      rod.ring('steel', ring.toArray(), radius, 0.005 - 0.002 * t, [0, pi / 2, -0.49], 2 * pi, 8, 18);
+      rod.ring(
+        'steel',
+        ring.toArray(),
+        radius,
+        0.005 - 0.002 * t,
+        [0, pi / 2, -0.49],
+        2 * pi,
+        8,
+        18,
+      );
     }
     const r: XYZ = [0.12, -0.155, -0.028];
     rod.rod('steel', [0.093, -0.066, 0], [0.185, -0.097, 0], 0.047);
@@ -671,7 +723,10 @@ export class FishingLine {
     rod.ring('steel', [0.12, -0.155, 0.014], 0.087, 0.012);
     rod.ring('rubber', [0.12, -0.155, -0.087], 0.077, 0.013);
     rod.rod('brass', [0.12, -0.155, -0.015], [0.12, -0.155, 0.112], 0.039);
-    this.pole.add(rod.build('Vara e molinete'));
+    const assembly = rod.build('Vara e molinete');
+    this.bend = flexBlank(assembly);
+    this.pole.add(assembly);
+    this.root.add(this.spray.root);
 
     const moving = new Assembly(m);
     moving.rod('steel', [0, 0, 0], [0, 0, 0.051], 0.032);
@@ -697,7 +752,12 @@ export class FishingLine {
     );
     this.thread = new T.Line(
       lineGeometry,
-      new T.LineBasicMaterial({ color: 0xeee9ce, transparent: true, opacity: 0.78, depthWrite: false }),
+      new T.LineBasicMaterial({
+        color: 0xeee9ce,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      }),
     );
     this.thread.frustumCulled = false;
     this.root.add(this.pole, this.thread, this.bob);
@@ -709,37 +769,106 @@ export class FishingLine {
     height: (x: number, z: number) => number,
     dt: number,
     boat: T.Object3D,
+    calm: boolean,
+    pulling: boolean,
   ) {
     const bite = rod.phase === 'bite';
     const reel = rod.phase === 'reeling';
     const out = rod.phase === 'waiting' || bite || reel;
-    const ease = 1 - Math.exp(-13 * dt);
-    this.tension = T.MathUtils.lerp(this.tension, reel ? rod.tension : 0, ease);
+    const waiting = rod.phase === 'waiting',
+      landed = rod.phase === 'landed';
+    const changed = this.phase !== rod.phase;
+    const first = this.phase === undefined;
+    if (changed) {
+      this.elapsed = first ? 2 : 0;
+      this.phase = rod.phase;
+      this.castFrom.copy(this.bob.position);
+      this.airborne = false;
+    }
+    const previous = this.elapsed;
+    this.elapsed += dt;
+    const ease = first ? 1 : 1 - Math.exp(-14 * dt);
+    const motion = calm ? 0 : 1;
+    const fight = rod.timer;
+    const struggle = 0.12 * Math.sin(fight * 3.6) + 0.08 * Math.cos(fight * 6.1);
+    const jerk =
+      motion *
+      (reel
+        ? Math.max(0, struggle) * 1.24 + 0.19 * Math.exp(-this.elapsed * 6)
+        : bite
+          ? 0.12 * Math.sin(t * 16)
+          : 0);
+    this.tension = T.MathUtils.lerp(
+      this.tension,
+      reel ? rod.tension : bite ? 0.31 : landed ? 0.15 : 0,
+      ease,
+    );
+    const load = Math.max(0, Math.min(1, this.tension + jerk));
+    const cast = waiting && !calm ? Math.min(1, this.elapsed / 0.62) : 1;
     this.pole.position.set(2.46, 1.12, 0.63).applyQuaternion(boat.quaternion).add(boat.position);
-    this.pole.rotation.z =
-      boat.rotation.z + (out ? -0.22 + (reel ? this.tension * 0.47 : 0.029 * Math.sin(5 * t)) : 0.48);
-    this.pole.rotation.y = reel ? Math.sin(t * 3) * 0.032 * this.tension : 0;
-    if (reel) this.spool.rotation.z = t * (-4 - this.tension * 7);
-    this.lineStart.copy(rodTip).add(vec(0.007, 0.014, 0));
+    const targetAngle = reel
+      ? 0.1 + this.tension * 0.36 + jerk * 0.32
+      : out
+        ? -0.13 + 0.46 * (1 - cast) ** 3 - 0.19 * Math.sin(cast * pi)
+        : 0.48;
+    this.angle = T.MathUtils.lerp(this.angle, targetAngle, ease);
+    this.pole.rotation.z = boat.rotation.z + this.angle;
+    this.pole.rotation.y = reel ? motion * Math.sin(fight * 3) * 0.09 * this.tension : 0;
+    if (reel && !calm) this.spool.rotation.z += dt * (pulling ? -13 : 3 * this.tension);
+    this.bend(load, this.lineStart);
     this.pole.localToWorld(this.lineStart);
     this.root.worldToLocal(this.lineStart);
+    const leapPhase = (fight * 0.68 + 0.09 * Math.sin(3.6 * fight)) % 1;
+    const arc = Math.max(0, 1 - ((leapPhase - 0.32) / 0.23) ** 2);
+    this.lift = reel ? motion * arc * (0.49 + 0.51 * this.tension) : 0;
     if (out) {
-      const x = 6.8 - (reel ? rod.progress * 2.8 : 0);
-      const z = -1.3 + Math.sin(3 * t) * (reel ? 0.65 : 0.12);
-      const surface = height(x, z);
-      this.bobTarget.set(x, surface + 0.05 + (bite ? 0.18 * Math.sin(20 * t) : 0), z);
-    } else this.bobTarget.copy(this.lineStart).y -= 1.4;
-    this.bob.position.lerp(this.bobTarget, ease);
-    if (out && this.bob.position.distanceToSquared(this.bobTarget) < 0.16)
-      this.bob.position.y = T.MathUtils.lerp(
-        this.bob.position.y,
-        this.bobTarget.y,
-        1 - Math.exp(-24 * dt),
-      );
-    this.bob.rotation.z = out ? Math.sin(t * 2.8) * 0.19 + (bite ? Math.sin(t * 12) * 0.2 : 0) : 0;
+      const x =
+        6.86 -
+        (reel ? rod.progress * 2.65 : 0) +
+        motion * (reel ? 0.23 * Math.sin(5 * fight) : 0.06 * Math.cos(t));
+      const z = reel
+        ? -0.76 +
+          rod.progress * 1.63 +
+          motion * (0.59 * Math.sin(fight * 3.6) + 0.13 * Math.sin(11 * fight))
+        : -0.76 + 0.14 * Math.sin(t * 2) * motion;
+      this.bobTarget.set(x, 0, z);
+      if (cast < 1) {
+        this.bobTarget.y = height(x, z) + 0.06;
+        this.bob.position.lerpVectors(this.castFrom, this.bobTarget, cast);
+        this.bob.position.y += 4 * cast * (1 - cast) * 1.22;
+      } else {
+        const p = this.bob.position;
+        p.x = T.MathUtils.lerp(p.x, x, ease);
+        p.z = T.MathUtils.lerp(p.z, z, ease);
+        p.y =
+          height(p.x, p.z) +
+          0.06 +
+          this.lift +
+          motion *
+            (bite ? 0.14 * Math.sin(20 * t) - 0.055 : reel ? 0.07 * Math.sin(21 * fight) : 0);
+      }
+      if (
+        (waiting && previous < 0.62 && cast === 1) ||
+        (changed && (bite || reel)) ||
+        (this.airborne && !this.lift)
+      )
+        this.spray.burst(this.bob.position.x, this.bob.position.z, reel ? 1.18 : 0.68);
+      this.airborne = this.lift > 0;
+    } else {
+      this.bobTarget.copy(this.lineStart).y -= landed ? 1.08 : 1.4;
+      this.bob.position.lerp(this.bobTarget, landed && !first ? 1 - Math.exp(-6 * dt) : ease);
+    }
+    this.spray.update(dt, height, calm);
+    this.splash = out && cast === 1 ? (reel ? 2.6 + jerk * 3 : bite ? 2 : 1) : 0;
+    this.bob.rotation.z = out
+      ? motion * (Math.sin(t * 2.8) * 0.19 + (bite || reel ? Math.sin(t * 12) * 0.3 : 0))
+      : 0;
+    const danger = reel && rod.tension > rod.targetMax;
+    this.thread.material.color.setHex(danger ? 0xff8148 : reel ? 0xfff5c9 : 0xeee9ce);
+    this.thread.material.opacity = reel ? 1 : 0.78;
     this.lineEnd.set(0, 0.181, 0).applyEuler(this.bob.rotation).add(this.bob.position);
     const pos = this.thread.geometry.attributes.position;
-    const slack = out ? 0.18 + (reel ? 0.2 * (1 - this.tension) : 0.08) : 0;
+    const slack = out ? (reel ? 0.55 * (1 - load) ** 3 : 0.24 * (1 - load) + 0.34 * (1 - cast)) : 0;
     for (let i = 0; i < threadResolution; i++) {
       const k = i / (threadResolution - 1);
       const y = T.MathUtils.lerp(this.lineStart.y, this.lineEnd.y, k) - slack * Math.sin(k * pi);
@@ -752,5 +881,30 @@ export class FishingLine {
       );
     }
     pos.needsUpdate = true;
+  }
+  fish(model: T.Object3D, rod: RodState, calm: boolean, size: number) {
+    const landed = rod.phase === 'landed',
+      bite = rod.phase === 'bite';
+    const time = landed ? this.elapsed : rod.timer;
+    const energy = calm ? 0 : landed ? Math.exp(-time * 1.45) : 1;
+    const flick = Math.sin(time * 22 + Math.sin(9 * time)) * energy;
+    const pitch = landed
+      ? 1.34 + 0.25 * flick
+      : bite
+        ? 0.33 + 0.17 * flick
+        : 0.33 + 0.51 * this.lift + 0.31 * flick;
+    model.rotation.set(
+      0.44 * flick,
+      landed ? 0.28 * energy * Math.cos(6 * time) : Math.PI + 0.48 * flick,
+      pitch,
+      'YXZ',
+    );
+    model.scale.setScalar(size);
+    model.position
+      .set(-0.42 * size, 0, 0)
+      .applyQuaternion(model.quaternion)
+      .add(this.bob.position);
+    model.position.y -= landed ? 0.12 : bite ? 0.15 : 0.015;
+    model.children.forEach((c) => (c.visible = true));
   }
 }

@@ -75,9 +75,8 @@ class FishPool {
     return model;
   }
   end() {
-    for (const [id, count] of this.counts) {
-      const models = this.groups.get(id);
-      if (!models) continue;
+    for (const [id, models] of this.groups) {
+      const count = this.counts.get(id) ?? 0;
       for (let i = count; i < models.length; i++) models[i].visible = false;
     }
   }
@@ -272,7 +271,7 @@ export class World {
     if (gap > 12 && this.level < 2) model.children.forEach((child, i) => (child.visible = i < 2));
     else model.children.forEach((child) => (child.visible = true));
   }
-  frame(state: GameState, stats: PlayerStats, tank: string[] | null, dt: number) {
+  frame(state: GameState, stats: PlayerStats, tank: string[] | null, dt: number, pulling = false) {
     this.adapt(state.settings.quality, dt);
     const dive = state.scene === 'dive',
       boat = state.scene === 'boat',
@@ -313,6 +312,7 @@ export class World {
         this.scene.add(this.pool.root);
       }
       this.cast.reset();
+      this.line.reset();
       this.mode = mode;
       this.shadowDirty = true;
     }
@@ -491,15 +491,13 @@ export class World {
       const framing = clamp(0.53 / cam.aspect, 1, 1.45);
       if (framing > 1) cam.position.sub(this.tmpLook).multiplyScalar(framing).add(this.tmpLook);
       cam.lookAt(this.tmpLook);
-      this.line.update(t, exp.rod, height, dt, this.boat);
+      this.line.update(t, exp.rod, height, dt, this.boat, calm, pulling);
       u.bob.value.copy(this.line.bob.position);
-      u.splash.value = ['waiting', 'bite', 'reeling'].includes(exp.rod.phase) ? 1 : 0;
-      if (exp.rod.phase === 'landed' && exp.rod.result) {
-        const prize = this.pool.get(exp.rod.result.speciesId);
-        prize.position.copy(this.line.bob.position);
-        prize.position.y -= 0.44;
-        prize.rotation.set(0, 0.15 * Math.cos(t * 5), 1.3 + 0.23 * Math.sin(6 * t));
-        prize.scale.setScalar(1.13);
+      u.splash.value = this.line.splash;
+      const id = exp.rod.result?.speciesId ?? exp.rod.speciesId;
+      if (id && ['bite', 'reeling', 'landed'].includes(exp.rod.phase)) {
+        const size = clamp(0.8 + (SPECIES[id]?.size[1] ?? 30) * 0.009, 0.91, 1.57);
+        this.line.fish(this.pool.get(id), exp.rod, calm, size);
       }
     } else {
       cam.position.set(3.95 + Math.sin(t * 0.12) * 0.36 * sway, 2.86, 10.45);
