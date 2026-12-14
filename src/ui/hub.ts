@@ -9,9 +9,10 @@ type Tab = keyof typeof t.tabs;
 export class Hub {
   private tab: Tab = 'orders';
   private message = '';
+  private departure: 'day' | 'night' = 'day';
   constructor(private root: HTMLElement, private game: Game, private onChange: () => void, private onPause: () => void) {}
   get tank(): string[] | null { return this.tab === 'aquarium' ? this.game.state.aquarium.map(f => f.speciesId) : null; }
-  private action(fn: () => {ok:boolean;message:string}) { const result = fn(); this.message = result.message; this.onChange(); this.render(); }
+  private action(fn: () => {ok:boolean;message:string}) { const result = fn(); this.message = result.message; this.onChange(); if (this.game.state.scene === 'hub') this.render(); }
   render(): void {
     const s = this.game.state;
     const name = (id:string) => species.find(f => f.id === id)?.name ?? id;
@@ -24,13 +25,15 @@ export class Hub {
     if (this.tab === 'catalog') content = species.map(f => { const entry = s.catalog[f.id]; return card(entry ? f.name : '???', entry ? `${f.description} · ${entry.count} capturas · recorde ${entry.maxLength.toFixed(0)} cm` : f.hint); }).join('');
     if (this.tab === 'orders') content = ORDERS.map(o => card(o.title + ' · ' + o.npc, o.description + ' · recompensa: ' + o.reward + ' moedas · prazo: expedição ' + s.orders[o.id].deadline + (s.orders[o.id].completed ? ' · concluída' : ''), btn('Entregar','order',o.id))).join('');
     if (this.tab === 'workshop') content = `<span class="hub-tag">Equipamentos</span>${Object.entries(EQUIPMENT).map(([id,e]) => card(e.name + ' · nível ' + s.equipment[id as EquipmentId], e.description + ' · custo: ' + (e.costs[s.equipment[id as EquipmentId] - 1] ?? 'máximo'), btn('Melhorar','equipment',id))).join('')}<span class="hub-tag">Estação</span>${Object.entries(FACILITIES).map(([id,f]) => card(f.name, f.effect + ' · ' + (s.facilities[id as FacilityId] ? 'instalada' : f.cost + ' moedas'), btn('Melhorar','facility',id))).join('')}<span class="hub-tag">Isca selecionada</span><div class="hub-actions">${Object.entries(BAITS).map(([id,b]) => btn(b.name + (s.bait === id ? ' ✓' : ''),'bait',id)).join('')}</div>`;
-    this.root.innerHTML = `<div class="hub"><header class="hub-top"><div class="hub-brand">Maré Rara</div><div class="hub-stats"><div class="hub-pill">☀ ${s.forecast === 'clear' ? 'Céu limpo' : 'Chuva'}</div><div class="hub-pill">${s.coins} moedas</div><div class="hub-pill">Expedição ${s.trip + 1}</div><button data-action="pause">${t.pause}</button></div></header><section class="hub-panel"><div class="hub-tag">Seu porto seguro</div><h1>${t.title}</h1><p class="hub-sub">${t.subtitle}</p><nav class="hub-tabs">${Object.entries(t.tabs).map(([key,label]) => `<button data-tab="${key}" class="${key === this.tab ? 'active' : ''}">${label}</button>`).join('')}</nav><div class="hub-content">${content || `<p class="hub-empty">${t.empty}</p>`}</div><p class="hub-sub">${escape(this.message || t.tip)}</p><footer class="hub-footer"><button class="primary" data-action="start">${t.start} →</button></footer></section></div>`;
+    this.root.innerHTML = `<div class="hub"><header class="hub-top"><div class="hub-brand">Maré Rara</div><div class="hub-stats"><div class="hub-pill">☀ ${s.forecast === 'clear' ? 'Céu limpo' : 'Chuva'}</div><div class="hub-pill">${s.coins} moedas</div><div class="hub-pill">Expedição ${s.trip + 1}</div><button data-action="pause">${t.pause}</button></div></header><section class="hub-panel"><div class="hub-tag">Seu porto seguro</div><h1>${t.title}</h1><p class="hub-sub">${t.subtitle}</p><nav class="hub-tabs">${Object.entries(t.tabs).map(([key,label]) => `<button data-tab="${key}" class="${key === this.tab ? 'active' : ''}">${label}</button>`).join('')}</nav><div class="hub-content">${content || `<p class="hub-empty">${t.empty}</p>`}</div><p class="hub-sub">${escape(this.message || t.tip)}</p><div class="hub-departure"><span>Horário da saída</span><button data-action="day" class="${this.departure === 'day' ? 'active' : ''}">Dia</button><button data-action="night" class="${this.departure === 'night' ? 'active' : ''}">Noite</button></div><footer class="hub-footer"><button class="primary" data-action="start">${t.start} →</button></footer></section></div>`;
     this.root.querySelectorAll<HTMLButtonElement>('button').forEach(el => el.onclick = () => {
       if (el.dataset.tab) { this.tab = el.dataset.tab as Tab; this.onChange(); this.render(); return; }
       const id = el.dataset.id ?? '';
       switch (el.dataset.action) {
         case 'pause': this.onPause(); break;
-        case 'start': this.action(() => this.game.startExpedition()); break;
+        case 'day': this.departure = 'day'; this.render(); break;
+        case 'night': this.departure = 'night'; this.render(); break;
+        case 'start': this.action(() => this.game.startExpedition(this.departure)); break;
         case 'sellAll': this.action(() => this.game.sellAll()); break;
         case 'sell': this.action(() => this.game.sell(id)); break;
         case 'exhibit': this.action(() => this.game.exhibit(id)); break;
