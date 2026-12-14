@@ -7,12 +7,13 @@ import { vec, dispose } from './shapes';
 import { Buoyancy, waterLevel } from './waves';
 import { Ocean, Look } from './ocean';
 import { vessel, FishingLine } from './boat';
+import coralUrl from './coral.png';
 import { reefMap } from './reef-material';
 import { Diver, reef, Drifts } from './dive';
 import { makeFish, makeSchool, updateFishTime } from './fish';
 
 const forward = vec(1, 0, 0);
-const fogDay = new T.Color(0x08658d),
+const fogDay = new T.Color(0x025f80),
   fogNight = new T.Color(0x0b345a),
   abyss = new T.Color(0x101745);
 const tiers = { low: 0, medium: 1, high: 2 };
@@ -74,6 +75,7 @@ export class World {
   private line = new FishingLine();
   private diver = new Diver();
   private reef?: T.Group;
+  private colonies = reefMap(coralUrl);
   private stoneTexture = reefMap();
   private drifts = new Drifts();
   private school = makeSchool();
@@ -238,7 +240,7 @@ export class World {
       shadow.right = shadow.top = extent;
       shadow.updateProjectionMatrix();
       if (under && !this.reef) {
-        this.reef = reef(this.stoneTexture);
+        this.reef = reef(this.stoneTexture, this.colonies);
         this.scene.add(this.reef);
       }
       if (this.mode === 'dive' || dive) fx.dive.value = 0.94;
@@ -280,7 +282,7 @@ export class World {
     } else this.net.scale.setScalar((0.34 - this.shot) * 4);
     this.fog.color.copy(fogNight).lerp(fogDay, day).lerp(abyss, deep);
     if (!under) this.fog.color.set(0x88bdd4).lerp(new T.Color(0x567394), rain ? 0.7 : 1 - day);
-    this.fog.density = under ? 0.043 + 0.014 * deep : rain ? 0.024 : 0.013;
+    this.fog.density = under ? 0.038 + 0.016 * deep : rain ? 0.024 : 0.013;
     this.scene.background = this.fog.color;
     u.waterFog.value.copy(this.fog.color);
     this.fill.color.set(under ? 0xb7f7ff : 0xfff6f0);
@@ -290,11 +292,13 @@ export class World {
     this.sun.target.position.set(0, 1, 0);
     if (under) this.sun.target.position.copy(dive && p ? p.position : vec(0, -7, -4));
     this.sun.position.copy(this.sun.target.position).add(under ? vec(7, 20, -5) : vec(15, 11, 6));
-    this.sun.color.set(under ? 0x95ebff : 0x92bfff);
+    this.sun.color.set(under ? 0xfff5da : 0x92bfff);
     if (!under)
-      this.sun.color.lerp(new T.Color(0xffedc6), day).lerp(new T.Color(0xff9760), u.dusk.value * 0.85);
-    this.fill.intensity = under ? 0.69 + fx.light.value * 0.61 : 0.21 + day * 0.53;
-    this.sun.intensity = under ? 0.82 + fx.light.value * 2.47 : 0.36 + day * (rain ? 1.21 : 3.48);
+      this.sun.color
+        .lerp(new T.Color(0xffedc6), day)
+        .lerp(new T.Color(0xff9760), u.dusk.value * 0.85);
+    this.fill.intensity = under ? 0.58 + fx.light.value * 0.46 : 0.21 + day * 0.53;
+    this.sun.intensity = under ? 0.63 + fx.light.value * 4.05 : 0.36 + day * (rain ? 1.21 : 3.48);
     u.projection.value.set(boat ? 0.527 : 0.596, boat ? 0.091 : 0.027);
     const height = (x: number, z: number) => waterLevel(x, z, t, u.rain.value);
     this.buoyancy.update(dt, height);
@@ -333,7 +337,9 @@ export class World {
         const model = this.pool.get(id);
         const size = SPECIES[id]?.size[1];
         model.position.copy(f.position);
-        model.scale.setScalar(size ? Math.min(2.88, 0.66 + size * 0.009) : id === 'shark' ? 3.42 : 2.81);
+        model.scale.setScalar(
+          size ? Math.min(2.88, 0.66 + size * 0.009) : id === 'shark' ? 3.42 : 2.81,
+        );
         model.rotation.set(0, f.yaw + Math.PI / 2, clamp(f.velocity.y * 0.22, -0.62, 0.62), 'YXZ');
         if (d > 12 && this.level < 2) model.children.forEach((child, i) => (child.visible = i < 2));
         else model.children.forEach((child) => (child.visible = true));
@@ -381,6 +387,7 @@ export class World {
     dispose(this.scene);
     dispose(this.look.scene);
     this.stoneTexture.dispose();
+    this.colonies.dispose();
     this.sun.shadow.dispose();
     this.ocean.dispose();
     this.look.target.dispose();

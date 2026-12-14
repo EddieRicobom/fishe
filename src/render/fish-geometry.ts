@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FishVisual } from '../data/species';
+import type { FishMaterialRole } from './fish-material';
 
 type Point = [number, number, number];
-type Part = 'body' | 'fin' | 'iris' | 'pupil' | 'luminous' | 'detail';
 
 const profiles: Record<FishVisual['shape'], readonly number[]> = {
   fusiform: [0.12, 0.18, 0.47, 0.78, 0.96, 1, 0.91, 0.65, 0.11],
@@ -51,16 +51,22 @@ function curve(points: Point[]): THREE.CatmullRomCurve3 {
   return new THREE.CatmullRomCurve3(points.map((row) => new THREE.Vector3(...row)));
 }
 
-function fin(root: Point[], edge: Point[], camber: number, horizontal = false): THREE.BufferGeometry {
+function fin(
+  root: Point[],
+  edge: Point[],
+  camber: number,
+  horizontal = false,
+  flex = 0,
+  segments = 18,
+): THREE.BufferGeometry {
   const rootPath = curve(root);
   const edgePath = curve(edge);
   const positions: number[] = [];
   const indices: number[] = [];
   const uv: number[] = [];
-  const length = 18;
   const height = 5;
-  for (let i = 0; i <= length; i++) {
-    const u = i / length;
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
     const base = rootPath.getPoint(u);
     const tip = edgePath.getPoint(u);
     for (let j = 0; j <= height; j++) {
@@ -81,7 +87,12 @@ function fin(root: Point[], edge: Point[], camber: number, horizontal = false): 
         );
     }
   }
-  return meshGeometry(positions, uv, indices);
+  const geometry = meshGeometry(positions, uv, indices);
+  geometry.setAttribute(
+    'finFlex',
+    new THREE.BufferAttribute(new Float32Array(positions.length / 3).fill(flex), 1),
+  );
+  return geometry;
 }
 
 function sphere(center: Point, scale: Point, detail = 12): THREE.BufferGeometry {
@@ -98,8 +109,8 @@ export function fishGeometry(
   visual: FishVisual,
   id: string,
   decorative = false,
-): Partial<Record<Part, THREE.BufferGeometry>> {
-  const parts: Partial<Record<Part, THREE.BufferGeometry>> = {};
+): Partial<Record<FishMaterialRole, THREE.BufferGeometry>> {
+  const parts: Partial<Record<FishMaterialRole, THREE.BufferGeometry>> = {};
   const {
     shape,
     tail: [spread, fork],
@@ -116,11 +127,14 @@ export function fishGeometry(
       id === 'eel'
         ? smoothProfile([0.045, 0.24, 0.38, 0.52, 0.59, 0.72, 0.81, 1, 0.26], t)
         : smoothProfile(profiles[shape], t);
-    const widthEnvelope =
+    let widthEnvelope =
       shape === 'shark'
         ? smoothProfile([0.13, 0.21, 0.43, 0.73, 0.96, 1, 0.92, 0.69, 0.065], t)
         : envelope;
-    return { h: height * envelope, w: width * widthEnvelope };
+    if (shape === 'ray') widthEnvelope *= 0.43;
+    // Keep a thick shoulder and round the snout over the last few rings.
+    const cap = Math.sqrt(Math.max(0.0001, 1 - Math.pow(THREE.MathUtils.clamp(t, 0, 1), 24)));
+    return { h: height * envelope * cap, w: width * widthEnvelope * cap };
   };
   const midline = (x: number) => {
     const skew = shape === 'shark' ? -0.055 : shape === 'angler' ? -0.016 : 0.005;
@@ -141,7 +155,7 @@ export function fishGeometry(
     const t = i / segments;
     const x = THREE.MathUtils.lerp(back, nose, t);
     const { h, w } = cross(x);
-    const pinch = i === 0 || i === segments ? 0.008 : 1;
+    const pinch = i === 0 ? 0.012 : 1;
     for (let j = 0; j < sides; j++) {
       const angle = (j / sides) * Math.PI * 2;
       let y = Math.cos(angle);
@@ -165,49 +179,58 @@ export function fishGeometry(
   const luminous: THREE.BufferGeometry[] = [];
   const eyes: THREE.BufferGeometry[] = [];
   const pupils: THREE.BufferGeometry[] = [];
+  const glints: THREE.BufferGeometry[] = [];
+  const finSegments = decorative ? 9 : 18;
 
   if (shape === 'ray') {
     for (const side of [-1, 1]) {
+      const root = [0.312, 0.156, -0.095, -0.282].map((x): Point => [
+        x,
+        midline(x) + cross(x).h * 0.21,
+        cross(x).w * 0.59 * side,
+      ]);
       fins.push(
         fin(
-          [
-            [0.31, 0.02, 0.1 * side],
-            [0.15, -0.004, 0.14 * side],
-            [-0.1, 0.002, 0.16 * side],
-            [-0.29, 0.005, 0.02 * side],
-          ],
+          root,
           id === 'mosaico'
-            ? [
-                [0.31, 0.017, 0.1 * side],
-                [0.15, 0.021, width * 0.74 * side],
-                [-0.085, -0.016, width * side],
-                [-0.29, 0.005, 0.02 * side],
-              ]
-            : [
-                [0.31, 0.011, 0.1 * side],
-                [0.22, 0.022, width * 0.72 * side],
-                [-0.19, -0.049, width * side],
-                [-0.312, 0.007, 0.02 * side],
-              ],
+            ? [root[0], [0.15, 0.021, width * 0.74 * side], [-0.085, -0.016, width * side], root[3]]
+            : [root[0], [0.22, 0.022, width * 0.72 * side], [-0.19, -0.049, width * side], root[3]],
           0.031,
           true,
         ),
       );
     }
-    details.push(
-      stroke(
-        [
-          [-0.23, 0.005, 0],
-          [-0.41, 0.012, 0.014],
-          [-0.57, 0.021, 0.024],
-          [-0.66, 0.042, 0.019],
-        ],
-        0.011,
-      ),
-    );
+    const tail = curve([
+      [-0.23, 0.005, 0],
+      [-0.41, 0.012, 0.014],
+      [-0.57, 0.021, 0.024],
+      [-0.72, 0.043, 0.02],
+    ]);
+    const whip = new THREE.TubeGeometry(tail, 15, 0.017, 8);
+    const points = whip.getAttribute('position');
+    for (let i = 0; i < points.count; i++) {
+      const t = Math.floor(i / 9) / 15;
+      const center = tail.getPointAt(t);
+      const taper = Math.pow(1 - t, 1.55) * 0.98 + 0.02;
+      points.setXYZ(
+        i,
+        THREE.MathUtils.lerp(center.x, points.getX(i), taper),
+        THREE.MathUtils.lerp(center.y, points.getY(i), taper),
+        THREE.MathUtils.lerp(center.z, points.getZ(i), taper),
+      );
+    }
+    whip.computeVertexNormals();
+    details.push(whip);
   } else {
     const topTail = shape === 'shark' ? 1.29 : 1;
-    const tailReach = id === 'eel' ? 0.063 : shape === 'eel' || shape === 'ribbon' ? 0.115 : 0.24;
+    const tailReach =
+      id === 'eel' || id === 'peixe-lua'
+        ? 0.077
+        : shape === 'eel' || shape === 'ribbon'
+          ? 0.115
+          : shape === 'deep'
+            ? 0.188
+            : 0.24;
     fins.push(
       fin(
         [
@@ -216,13 +239,16 @@ export function fishGeometry(
           [back + 0.075, -height * 0.14, 0],
         ],
         [
-          [back - 0.09, spread * topTail * 0.62, 0],
+          [back - tailReach * 0.31, spread * topTail * 0.64, 0],
           [back - tailReach, spread * topTail, 0],
           [back - tailReach * (1 - fork * 0.63), 0, 0],
           [back - tailReach * 0.99, -spread * (shape === 'shark' ? 0.74 : 0.96), 0],
-          [back - 0.05, -spread * 0.24, 0],
+          [back - tailReach * 0.21, -spread * 0.24, 0],
         ],
         0.018,
+        false,
+        0,
+        finSegments,
       ),
     );
     const flankTop = (x: number): Point => [x, cross(x).h * 0.9 + midline(x), 0];
@@ -284,10 +310,23 @@ export function fishGeometry(
       const shoulder: Point = [shape === 'shark' ? -0.055 : 0.074, dorsal * 0.57 + cross(0.1).h, 0];
       if (id === 'trilha') {
         const gap = flankTop(0.012);
-        fins.push(fin([start, flankTop(-0.17), gap], [start, [-0.188, tip[1] * 0.62, 0], gap], 0.015));
-        fins.push(fin([gap, flankTop(0.095), end], [gap, [0.06, shoulder[1] * 1.25, 0], end], 0.011));
+        fins.push(
+          fin([start, flankTop(-0.17), gap], [start, [-0.188, tip[1] * 0.62, 0], gap], 0.015),
+        );
+        fins.push(
+          fin([gap, flankTop(0.095), end], [gap, [0.06, shoulder[1] * 1.25, 0], end], 0.011),
+        );
       } else {
-        fins.push(fin([start, flankTop(-0.07), end], [start, tip, shoulder, end], 0.016));
+        fins.push(
+          fin(
+            [start, flankTop(-0.07), end],
+            [start, tip, shoulder, end],
+            0.016,
+            false,
+            0,
+            finSegments,
+          ),
+        );
       }
       if (id === 'peixe-lua') {
         fins.push(
@@ -306,6 +345,11 @@ export function fishGeometry(
             -0.013,
           ),
         );
+      } else if (!rigidBox) {
+        const ventral = (x: number): Point => [x, -cross(x).h * 0.82 + midline(x), 0];
+        const root = [ventral(-0.29), ventral(-0.14), ventral(0.022)];
+        const tip: Point = [-0.235, root[1][1] - dorsal * (shape === 'shark' ? 0.21 : 0.37), 0];
+        fins.push(fin(root, [root[0], tip, root[2]], -0.01, false, 0, finSegments));
       }
     }
     for (const side of [-1, 1]) {
@@ -314,9 +358,15 @@ export function fishGeometry(
       fins.push(
         fin(
           [joint, hinge],
-          [joint, [-0.147, -0.073 - pectoral * 0.43, side * (width * 0.75 + pectoral * 0.81)], hinge],
+          [
+            joint,
+            [-0.147, -0.073 - pectoral * 0.43, side * (width * 0.75 + pectoral * 0.81)],
+            hinge,
+          ],
           0.014,
           true,
+          shape === 'shark' ? 0.026 : 0.045,
+          finSegments,
         ),
       );
       if (shape === 'shark') {
@@ -362,8 +412,8 @@ export function fishGeometry(
     for (const side of [-1, 1]) {
       if (shape === 'flat' || shape === 'ray') {
         const x = shape === 'flat' ? eyeX + 0.032 * side : eyeX;
-        const z = shape === 'flat' ? 0.051 + 0.034 * side : side * 0.091;
-        const y = shape === 'flat' ? cross(x).h * 0.95 : eyeY;
+        const z = shape === 'flat' ? 0.051 + 0.034 * side : side * cross(x).w * 0.58;
+        const y = midline(x) + cross(x).h * (shape === 'flat' ? 0.95 : 0.83);
         eyes.push(sphere([x, y, z], [radius, radius * 0.64, radius]));
         pupils.push(
           sphere([x + 0.004, y + radius * 0.52, z], [radius * 0.58, radius * 0.29, radius * 0.66]),
@@ -377,7 +427,7 @@ export function fishGeometry(
             [radius * 0.59, radius * 0.64, radius * 0.25],
           ),
         );
-        luminous.push(
+        glints.push(
           sphere(
             [eyeX + radius * 0.29, eyeY + radius * 0.37, z + radius * 0.7 * side],
             [radius * 0.16, radius * 0.16, radius * 0.11],
@@ -388,13 +438,16 @@ export function fishGeometry(
           const gillCount = shape === 'shark' ? 5 : 1;
           for (let i = 0; i < gillCount; i++) {
             const x = (shape === 'shark' ? 0.113 : 0.157) + i * 0.019;
-            const points: Point[] = [height * 0.32, height * 0.03, -height * 0.32, -height * 0.57].map(
-              (y, j) => {
-                const u = x - Math.sin((j / 3) * Math.PI) * 0.018;
-                return [u, y, side * (surfaceZ(u, y) + 0.0023)];
-              },
-            );
-            details.push(stroke(points, gillCount > 1 ? 0.0031 : 0.0039));
+            const points: Point[] = [
+              height * 0.32,
+              height * 0.03,
+              -height * 0.32,
+              -height * 0.57,
+            ].map((y, j) => {
+              const u = x - Math.sin((j / 3) * Math.PI) * 0.018;
+              return [u, y, side * (surfaceZ(u, y) + 0.0023)];
+            });
+            details.push(stroke(points, gillCount > 1 ? 0.0021 : 0.0026));
           }
         }
         const edge = shape === 'shark' ? -0.101 : shape === 'eel' ? -0.027 : -0.042;
@@ -402,7 +455,7 @@ export function fishGeometry(
           const y = Math.max(-cross(x).h * 0.83 + midline(x), edge - i * 0.009);
           return [x, y, side * (surfaceZ(x, y) + 0.003)];
         });
-        details.push(stroke(mouth, shape === 'angler' ? 0.01 : 0.0045));
+        details.push(stroke(mouth, shape === 'angler' ? 0.0075 : 0.0034));
         if (id === 'trilha') {
           details.push(
             stroke(
@@ -437,6 +490,8 @@ export function fishGeometry(
   parts.fin = mergeGeometries(fins);
   if (details.length > 0) parts.detail = mergeGeometries(details);
   if (luminous.length > 0) parts.luminous = mergeGeometries(luminous);
-  for (const geometry of [...fins, ...details, ...luminous, ...eyes, ...pupils]) geometry.dispose();
+  if (glints.length > 0) parts.glint = mergeGeometries(glints);
+  for (const geometry of [...fins, ...details, ...luminous, ...eyes, ...pupils, ...glints])
+    geometry.dispose();
   return parts;
 }

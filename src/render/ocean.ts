@@ -210,7 +210,9 @@ export class Ocean {
       depthWrite: false,
       vertexShader: `varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
       fragmentShader:
-        noise + sky + `void main(){gl_FragColor=vec4(atmosphere(normalize(wp-cameraPosition)),1.);}`,
+        noise +
+        sky +
+        `void main(){gl_FragColor=vec4(atmosphere(normalize(wp-cameraPosition)),1.);}`,
     }),
   );
   sea = new T.Mesh(
@@ -268,18 +270,23 @@ void main(){
    for(int i=0;i<14;i++){
      if(float(i)>=steps)break;
      vec3 at=origin+ray*((float(i)+.5)/steps*min(len,24.));
-     vec2 q=at.xz+at.y*vec2(-.47,.19);
-     shafts+=smoothstep(.46,.84,noise(q*.65+t)*.72+noise(q*1.43-t)*.28)/steps;
+     vec2 q=at.xz-at.y*vec2(.35,-.25);
+     float aperture=noise(q*.46+t)*.74+noise(q*1.63-t)*.26;
+     shafts+=(smoothstep(.48,.83,aperture)+.86*smoothstep(.68,.85,aperture))/steps;
    }
-   vec2 q=end.xz+end.y*.43;
-   float caustic=1.-smoothstep(.006,.082,abs(noise(q*1.6+t)+noise(q*1.94-t)-1.));
-   float film=smoothstep(.02,.19,noise(q*2.4-t)-noise(q*1.61+t));
-   float fleck=pow(1.-abs(2.*film-1.),3.);
-   col*=mix(vec3(1.),exp(-vec3(.043,.014,.006)*min(len,17.)),.69);
+   vec2 q=(end.xz-end.y*vec2(.35,-.25))*1.55;
+   vec2 warp=vec2(noise(q*.88+t),noise(q*.97-t));
+   vec2 lens=q+warp*1.4;
+   float lines=abs(noise(lens+t)+noise(lens*1.28-t)-1.);
+   float caustic=1.-smoothstep(.004,.09+min(.16,fwidth(lines)),lines);
+   vec3 transmission=exp(-vec3(.056,.019,.009)*min(len,22.));
+   col*=mix(vec3(1.),transmission,.74);
    float below=1.-smoothstep(-.84,-.18,end.y);
-   col*=.93+below*light*(caustic+fleck)*exp(-len*.063)*.89;
-   col+=light*vec3(.062,.181,.178)*shafts*min(1.,len/14.);
-   col+=vec3(.014,.078,.093)*light*max(0.,ray.y+.15);
+   col*=.9+below*light*caustic*exp(-len*.089)*1.46;
+   float scatter=1.-exp(-min(len,32.)*.076);
+   float forwardSun=pow(max(0.,dot(ray,normalize(vec3(.35,1.,-.25)))),6.);
+   col+=light*scatter*(vec3(.062,.201,.217)*shafts*(.93+forwardSun)+vec3(.018,.143,.155)*max(0.,ray.y+.22));
+   col+=light*vec3(.23,.5,.46)*forwardSun;
  }
  // Screen-space contact shadows using a depth-scaled spiral.
  if(quality>3.){

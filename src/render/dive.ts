@@ -5,7 +5,7 @@ import { stone, marineSurface } from './reef-material';
 import type { Diver } from './diver';
 export { Diver } from './diver';
 
-function garden(deep: boolean, seed: number, tex: T.Texture) {
+function garden(deep: boolean, seed: number, tex: T.Texture, colonies: T.Texture) {
   const rand = random(seed),
     p = new Part();
   const palette = deep
@@ -33,7 +33,14 @@ function garden(deep: boolean, seed: number, tex: T.Texture) {
     if (i % 3 === 0) {
       for (let j = 0; j < 6; j++) {
         const y = h + 0.63 + rand() * 0.57;
-        p.pole(c, [x, h + 0.31, z], [x + 0.18 * Math.sin(j), y, z + 0.2 * Math.cos(j)], 0.092, 0.134, 8);
+        p.pole(
+          c,
+          [x, h + 0.31, z],
+          [x + 0.18 * Math.sin(j), y, z + 0.2 * Math.cos(j)],
+          0.092,
+          0.134,
+          8,
+        );
         p.pole(
           0x3a3e57,
           [x + 0.18 * Math.sin(j), y, z + 0.2 * Math.cos(j)],
@@ -47,7 +54,7 @@ function garden(deep: boolean, seed: number, tex: T.Texture) {
         p.rock(
           c,
           [x + 0.18 * j, h + 0.48 + 0.115 * j, z],
-          [0.61 - 0.05 * j, 0.097, 0.5],
+          [0.61 - 0.05 * j, 0.046 + rand() * 0.032, 0.32 + rand() * 0.24],
           [0.2, a * j, 0.1],
         );
     for (let j = 0; j < 15; j++) {
@@ -76,10 +83,10 @@ function garden(deep: boolean, seed: number, tex: T.Texture) {
   const patch = p.build();
   patch.castShadow = patch.receiveShadow = true;
   patch.material.dispose();
-  patch.material = marineSurface(tex, true, deep);
+  patch.material = marineSurface(tex, colonies, true, deep);
   return patch;
 }
-export function reef(tex: T.Texture) {
+export function reef(tex: T.Texture, colonies: T.Texture) {
   const root = new T.Group(),
     rand = random(1681);
   const base = new Part();
@@ -95,17 +102,17 @@ export function reef(tex: T.Texture) {
       1,
     );
   }
-  const rockMaterial = marineSurface(tex);
+  const rockMaterial = marineSurface(tex, colonies);
   const bottom = base.build();
   bottom.material.dispose();
   bottom.material = rockMaterial;
   bottom.receiveShadow = true;
   root.add(bottom);
   const gardens = [
-    garden(false, 33, tex),
-    garden(false, 77, tex),
-    garden(true, 88, tex),
-    garden(true, 99, tex),
+    garden(false, 33, tex, colonies),
+    garden(false, 77, tex, colonies),
+    garden(true, 88, tex, colonies),
+    garden(true, 99, tex, colonies),
   ];
   for (let i = 0; i < terrain.length; i++) {
     const { x, y, z, radius } = terrain[i];
@@ -245,7 +252,10 @@ export class Drifts {
     this.bubbles.visible = diver.root.visible;
     const cloud = under ? this.motes : this.rain;
     cloud.position.copy(cam);
-    cloud.geometry.setDrawRange(0, (rain && !under ? [1350, 1750, 2100] : [500, 1200, 2100])[quality]);
+    cloud.geometry.setDrawRange(
+      0,
+      (rain && !under ? [1350, 1750, 2100] : [500, 1200, 2100])[quality],
+    );
     (cloud.material as T.ShaderMaterial).uniforms.t.value = t;
     if (!diver.root.visible) return;
     this.timer -= dt;

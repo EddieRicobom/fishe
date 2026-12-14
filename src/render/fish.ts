@@ -18,9 +18,12 @@ export function makeFish(id: string, model?: () => THREE.Object3D): THREE.Object
   const group = new THREE.Group();
   group.name = `fish:${id}`;
   const geometry = fishGeometry(visual, id);
-  for (const part of ['body', 'fin', 'iris', 'pupil', 'detail', 'luminous'] as const) {
-    if (!geometry[part]) continue;
-    group.add(new THREE.Mesh(geometry[part], fishMaterial(visual, part)));
+  for (const part of ['body', 'fin', 'iris', 'pupil', 'detail', 'glint', 'luminous'] as const) {
+    const surface = geometry[part];
+    if (!surface) continue;
+    surface.computeBoundingSphere();
+    surface.boundingSphere!.radius += visual.swim[0] * 1.8;
+    group.add(new THREE.Mesh(surface, fishMaterial(visual, part)));
   }
   return group;
 }
@@ -28,7 +31,10 @@ export function makeFish(id: string, model?: () => THREE.Object3D): THREE.Object
 const schoolSize = 42;
 const heading = new THREE.Vector3(1, 0, 0);
 
-export function makeSchool(): { object: THREE.Object3D; update: (t: number, dt: number) => void } {
+export function makeSchool(): {
+  object: THREE.Object3D;
+  update: (t: number, dt: number) => void;
+} {
   const object = new THREE.Group();
   object.name = 'school:sardinha';
   const geometry = fishGeometry(sardine, 'sardinha', true);
@@ -55,6 +61,8 @@ export function makeSchool(): { object: THREE.Object3D; update: (t: number, dt: 
     p: new THREE.Vector3((random() - 0.5) * 4.8, (random() - 0.5) * 1.6, (random() - 0.5) * 2.9),
     v: new THREE.Vector3(1.4 + random() * 0.46, (random() - 0.5) * 0.16, (random() - 0.5) * 0.34),
     acceleration: new THREE.Vector3(),
+    facing: heading.clone(),
+    bank: 0,
     scale: 0.25 + random() * 0.12,
   }));
 
@@ -80,19 +88,34 @@ export function makeSchool(): { object: THREE.Object3D; update: (t: number, dt: 
         if (distance < 0.46)
           separation.addScaledVector(delta, -(0.46 - distance) / Math.max(distance, 0.043));
       }
-      fish.acceleration.subVectors(center, fish.p).multiplyScalar(0.74).addScaledVector(forward, 0.8);
+      fish.acceleration
+        .subVectors(center, fish.p)
+        .multiplyScalar(0.74)
+        .addScaledVector(forward, 0.8);
       fish.acceleration.y -= fish.p.y * 0.78;
       if (neighbors > 0) {
-        fish.acceleration.addScaledVector(alignment.multiplyScalar(1 / neighbors).sub(fish.v), 0.83);
+        fish.acceleration.addScaledVector(
+          alignment.multiplyScalar(1 / neighbors).sub(fish.v),
+          0.83,
+        );
         fish.acceleration.addScaledVector(cohesion.multiplyScalar(1 / neighbors).sub(fish.p), 0.46);
         fish.acceleration.addScaledVector(separation, 0.92);
       }
     }
+    const steering = 1 - Math.exp(-dt * 8);
     for (const [i, fish] of shoal.entries()) {
       fish.v.addScaledVector(fish.acceleration, dt).clampLength(0.51, 2.1);
       fish.p.addScaledVector(fish.v, dt);
+      fish.facing.lerp(delta.copy(fish.v).normalize(), steering).normalize();
+      const turn = fish.acceleration.z * fish.facing.x - fish.acceleration.x * fish.facing.z;
+      fish.bank = THREE.MathUtils.lerp(
+        fish.bank,
+        THREE.MathUtils.clamp(turn * 0.22, -0.53, 0.53),
+        steering,
+      );
       transform.position.copy(fish.p);
-      transform.quaternion.setFromUnitVectors(heading, delta.copy(fish.v).normalize());
+      transform.quaternion.setFromUnitVectors(heading, fish.facing);
+      transform.rotateX(fish.bank);
       transform.scale.setScalar(fish.scale);
       transform.updateMatrix();
       body.setMatrixAt(i, transform.matrix);

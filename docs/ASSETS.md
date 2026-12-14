@@ -15,3 +15,9 @@ Edição de uma composição original da própria sessão. Prompt final usado co
 ## Recifes · [reef.png](../src/render/reef.png)
 
 > A square, seamless, perfectly tileable PBR base color texture photograph, orthographic flat view of the surface of an ancient marine reef rock, 1.4 metres wide. Ultra realistic high-resolution material scan for AAA underwater game rendering. Irregular jagged eroded porous volcanic limestone in various muted desaturated gray-brown tones, naturally intersecting patches of dusty olive and moss green filamentous underwater algae, subtle delicate pastel pink crustose coralline lichen here and there, tiny off-white calcite barnacle clusters. Dense uneven pattern, fractured riven fissures from mineral weathering, a mixture of medium shapes, smaller ragged detail, rough porous pitted micro texture. Flat diffuse illumination, NO shadows, no directional lighting, no perspective, no background, no horizon, no shiny reflections, no visible water, no plants or branches, no large shells, no text, no border, no margins. Fill the entire image with this continuous richly detailed natural stone surface. True photographic scan, no illustration.
+
+## Colônias do recife
+
+`src/render/coral.png` gerada com ImageGen integrado para projeção triplanar nas rochas. Prompt utilizado em inglês.
+
+> A perfectly seamless square game PBR albedo texture, true photogrammetry of colorful living tropical coral reef wall, perfectly straight orthographic close up underwater with color correction, no perspective. Dense overlapping small colonies of amber staghorn coral, salmon orange encrusting sponge, creamy branching table corals, violet coralline algae, green hard brain corals, blue and turquoise button polyps. Natural chaotic variety and intricate pores. View covers 2 meters of rock. Neutral soft daylight, no caustics, no strong shadows, no fish, no water background, no text. Edge to edge tileable, ultra realistic detail.
