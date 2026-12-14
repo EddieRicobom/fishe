@@ -3,7 +3,7 @@ import type { ControlAction, BossPhase } from '../core/types';
 
 export const pt = {
   title: 'Fishe',
-  version: 'v0.5.0',
+  version: 'v0.5.1',
   start: 'Novo jogo',
   resume: 'Continuar',
   settings: 'Configurações',
@@ -135,15 +135,24 @@ export const pt = {
   lowAir: (up: string) => `Pouco ar! Segure ${up} para subir.`,
   fishResisted: 'O peixe resistiu. Siga o rastro e acerte de novo.',
   rod: {
-    idle: ['Lançar a linha', 'Clique ou pressione Espaço para pescar.'],
+    idle: ['Lançar a linha', ''],
     waiting: ['Aguardando a mordida…', 'Observe a boia e espere o sinal.'],
-    bite: ['Fisgar agora!', 'Clique ou pressione Espaço.'],
-    reeling: ['Recolher a linha', 'Segure para puxar e solte para aliviar. Fique na faixa verde.'],
+    bite: ['Fisgar agora!', ''],
+    reeling: ['Recolher a linha', 'Segure para recolher. Solte para aliviar.'],
     landed: ['Pescar de novo', 'Captura na bolsa. Continue ou volte ao cais.'],
     lost: ['Tentar de novo', 'O peixe escapou. Lance a linha novamente.'],
   },
-  tension: 'Tensão',
-  progress: 'Coleta',
+  rodCast: (key?: string) => (key ? `Clique ou pressione ${key} para lançar.` : 'Toque para lançar.'),
+  rodStrike: (key?: string) =>
+    key ? `Mordeu! Clique ou pressione ${key}.` : 'Mordeu! Toque para fisgar.',
+  rodAdvice: {
+    low: 'Linha frouxa · segure',
+    safe: 'Tensão ideal',
+    high: 'Tensão alta · solte',
+  },
+  rodRange: (min: number, max: number) => `Faixa segura ${min}–${max}%`,
+  tension: 'Tensão da linha',
+  progress: 'Progresso da captura',
   dive: 'Mergulhar',
   port: 'Voltar ao cais',
   boat: 'A bordo',

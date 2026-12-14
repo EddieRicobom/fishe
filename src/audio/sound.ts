@@ -1,8 +1,7 @@
-import type { GameEvent } from '../core/types';
+import type { GameEvent, RodState } from '../core/types';
 const tunes: Partial<Record<GameEvent['type'] | 'ui', number[]>> = {
   ui: [460, 610],
   cast: [320, 185],
-  bite: [820, 1220, 820],
   hook: [500, 955],
   catch: [523, 659, 784, 1047],
 
@@ -28,6 +27,8 @@ export class Sound {
   private filter?: BiquadFilterNode;
   private water?: AudioBuffer;
   private next = 0;
+  private nextReel = 0;
+  private strained = false;
   private wet = false;
   unlock(volume: number) {
     if (!this.ctx) {
@@ -78,6 +79,12 @@ export class Sound {
   }
   play(type: GameEvent['type'] | 'ui', tool?: GameEvent['weapon'] | 'rod') {
     const c = this.ctx;
+    if (type === 'bite') {
+      this.note(560, 0, 0.16, 0.13, 1060);
+      this.note(830, 0.1, 0.15, 0.16, 1380);
+      this.note(1130, 0.21, 0.13, 0.3, 870);
+      return;
+    }
     if (type === 'shot' && c && this.master && this.water) {
       const net = tool === 'net',
         t = c.currentTime,
@@ -104,7 +111,7 @@ export class Sound {
       this.note(f, impact + i * 0.084, type === 'ui' ? 0.048 : 0.14, type === 'ui' ? 0.13 : 0.44),
     );
   }
-  tick(wet: boolean) {
+  tick(wet: boolean, rod: RodState | undefined, reel: boolean) {
     const c = this.ctx;
     if (!c) return;
     if (this.wet !== wet) {
@@ -115,6 +122,19 @@ export class Sound {
       this.next = c.currentTime + 2.2 + Math.random();
       for (let i = 0; i < 4; i++)
         this.note(320 + Math.random() * 190, i * 0.124, 0.025, 0.146, 820);
+    }
+    const reeling = rod?.phase === 'reeling';
+    const strain = reeling && rod.tension > rod.targetMax;
+    if (strain !== this.strained || !reeling || (!reel && !strain)) this.nextReel = 0;
+    this.strained = strain;
+    if (!reeling || (!reel && !strain) || c.currentTime < this.nextReel) return;
+    if (strain) {
+      this.nextReel = c.currentTime + 0.23;
+      this.note(460 + 220 * rod.tension, 0, 0.045, 0.14, 375);
+    } else {
+      const inRange = rod.tension >= rod.targetMin;
+      this.nextReel = c.currentTime + (inRange ? 0.15 : 0.25);
+      this.note(inRange ? 350 : 250, 0, 0.025, 0.045, 150);
     }
   }
 }

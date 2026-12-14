@@ -546,6 +546,7 @@ function loop(now: number) {
       down('sprint') ||
       (['ShiftLeft', 'ShiftRight'].includes(sprintKey) &&
         (keys.has('ShiftLeft') || keys.has('ShiftRight')));
+    const reel = held || down('rod');
     game.tick(dt, {
       yaw,
       pitch,
@@ -553,12 +554,12 @@ function loop(now: number) {
       strafe: swim.strafe + Number(down('right')) - Number(down('left')),
       vertical: swim.vertical + Number(down('up')) - Number(down('down')),
       sprint: swim.sprint || sprint,
-      reel: held || down('rod'),
+      reel,
     });
     events();
-    world.frame(game.state, game.stats(), shown === 'hub' ? hub.tank : null, dt);
-    if (shown !== 'hub') updateHud(game, world);
-    audio.tick(shown === 'dive');
+    world.frame(game.state, game.stats(), shown === 'hub' ? hub.tank : null, dt, reel);
+    if (shown !== 'hub') updateHud(game, world, reel);
+    audio.tick(shown === 'dive', shown === 'boat' ? game.state.expedition?.rod : undefined, reel);
   }
   frame = requestAnimationFrame(loop);
 }

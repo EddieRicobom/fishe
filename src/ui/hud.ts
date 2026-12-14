@@ -55,9 +55,17 @@ export function hud(dive: boolean, settings: Settings) {
  <div class="hud-row"> <div class="glass pill">${icon(Backpack)}<span id="bag"></span></div><div class="glass pill">${icon(Clock3)}<span id="clock"></span></div>${small('pause', t.pause, Pause)}</div></div>`;
   const boat = `<div class="fishing glass">
  <div class="bait">${icon(Fish)}<span id="bait"></span></div>
- <div id="tug" hidden><div class="gauge">${t.tension}<div class="track tension"><i id="safe"></i><b id="needle"></b></div></div>
- <div class="gauge">${t.progress}<div class="track"><i id="progress"></i></div></div></div>
- <p id="rodHint"></p><button id="rod" class="gold" data-act="rod">${icon(FishingRod)}<span id="rodLabel"></span>${key(k('rod'))}</button></div>
+ <div id="tug" hidden>
+   <div class="gauge"><span id="tensionLabel">${t.tension}</span><b id="tensionNum" aria-hidden="true"></b>
+     <div id="tensionTrack" class="track tension" role="meter" aria-labelledby="tensionLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="safe"></i><b id="needle"></b></div>
+   </div>
+   <div class="rod-readout"><span id="rodAdvice"></span><span id="rodRange"></span></div>
+   <div class="gauge"><span id="progressLabel">${t.progress}</span><b id="progressNum" aria-hidden="true"></b>
+     <div id="progressTrack" class="track" role="progressbar" aria-labelledby="progressLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progress"></i></div>
+   </div>
+ </div>
+ <p class="rod-description"><span id="rodHint" aria-live="polite"></span><span id="biteTime" hidden></span></p>
+ <button id="rod" class="gold" data-act="rod" aria-describedby="rodHint">${icon(FishingRod)}<span id="rodLabel"></span>${key(k('rod'))}</button></div>
  <div class="hud-row routes"><button data-act="dive">${icon(Waves)}${hint(k('interact'), t.dive)}</button><button data-act="port">${icon(Anchor)}${hint(k('port'), t.port)}</button></div>`;
   const swim = `<div class="glass vitals">${meter('air', t.air, Wind)}${meter('hp', t.health, Heart)}${meter('energy', t.stamina, Zap)}</div>
  <div id="crosshair"></div><div id="lock" hidden><span></span></div><div id="shelter" hidden></div><div id="signal" hidden></div>
@@ -67,7 +75,7 @@ export function hud(dive: boolean, settings: Settings) {
  <div class="glass guide">${hint(move, t.move)}${hint(k('sprint'), t.boost)}${hint(k('up'), t.up)}${hint(k('down'), t.down)}${hint(k('interact'), t.surface)}</div>`;
   return `<div class="hud ${dive ? 'diving' : ''}" data-testid="hud">${top}${dive ? swim + touchPad() : boat}</div>`;
 }
-export function updateHud(game: Game, world: World) {
+export function updateHud(game: Game, world: World, reel: boolean) {
   const exp = game.state.expedition!;
   const p = exp.player,
     stats = game.stats(),
@@ -92,24 +100,51 @@ export function updateHud(game: Game, world: World) {
   if (!diving) {
     const rod = exp.rod;
     const [label, desc] = t.rod[rod.phase];
+    const touch = touchMode();
     set('bait', BAITS[exp.bait].name);
     set('rodLabel', label);
     set(
       'rodHint',
       rod.result
         ? `${SPECIES[rod.result.speciesId].name} · ${rod.result.length} cm · ${rod.result.weight} kg`
-        : touchMode() && rod.phase === 'idle'
-          ? 'Toque para lançar. Aguarde a mordida.'
-          : touchMode() && rod.phase === 'bite'
-            ? 'Toque agora!'
+        : rod.phase === 'idle'
+          ? t.rodCast(touch ? undefined : k('rod'))
+          : rod.phase === 'bite'
+            ? t.rodStrike(touch ? undefined : k('rod'))
             : desc,
     );
-    el('rod').dataset.phase = rod.phase;
-    el('tug').hidden = rod.phase !== 'reeling';
-    el('needle').style.left = rod.tension * 100 + '%';
-    el('safe').style.left = rod.targetMin * 100 + '%';
-    bar('safe', rod.targetMax - rod.targetMin);
-    bar('progress', rod.progress);
+    const button = el('rod');
+    if (button.dataset.phase !== rod.phase) button.dataset.phase = rod.phase;
+    const bite = el('biteTime');
+    bite.hidden = rod.phase !== 'bite';
+    if (!bite.hidden) set('biteTime', `${Math.max(0, rod.timer).toFixed(1).replace('.', ',')} s`);
+    const tug = el('tug');
+    tug.hidden = rod.phase !== 'reeling';
+    if (!tug.hidden) {
+      const zone = rod.tension > rod.targetMax ? 'high' : rod.tension < rod.targetMin ? 'low' : 'safe';
+      if (tug.dataset.zone !== zone) tug.dataset.zone = zone;
+      button.classList.toggle('reeling', reel);
+      set('rodAdvice', t.rodAdvice[zone]);
+      const percent = (value: number) => Math.round(value * 100);
+      const range = t.rodRange(percent(rod.targetMin), percent(rod.targetMax));
+      set('rodRange', range);
+      set('tensionNum', `${percent(rod.tension)}%`);
+      set('progressNum', `${percent(rod.progress)}%`);
+      const tension = el('tensionTrack');
+      const tensionText = `${percent(rod.tension)}%. ${t.rodAdvice[zone]} ${range}.`;
+      if (tension.getAttribute('aria-valuetext') !== tensionText) {
+        tension.setAttribute('aria-valuenow', String(percent(rod.tension)));
+        tension.setAttribute('aria-valuetext', tensionText);
+      }
+      const progress = el('progressTrack');
+      const progressValue = String(percent(rod.progress));
+      if (progress.getAttribute('aria-valuenow') !== progressValue)
+        progress.setAttribute('aria-valuenow', progressValue);
+      el('needle').style.left = rod.tension * 100 + '%';
+      el('safe').style.left = rod.targetMin * 100 + '%';
+      bar('safe', rod.targetMax - rod.targetMin);
+      bar('progress', rod.progress);
+    } else button.classList.remove('reeling');
     return;
   }
   for (const [id, pct] of [
