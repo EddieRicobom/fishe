@@ -1,3 +1,5 @@
+import { hasGift } from './economy';
+import { avoidReef, blocksSight, terrain } from './terrain';
 import { text } from '../data/game-text';
 import { BAITS, DEPTH_REQUIREMENTS, EQUIPMENT, FACILITIES, ORDERS } from '../data/progression';
 import { species, type Species } from '../data/species';
@@ -205,7 +207,9 @@ export class Game {
     }
     if (rod.phase === 'waiting' || rod.phase === 'reeling') return ok(text.lineOut);
     const rng = this.random(expedition, 3511);
-    const eligible = species.filter((fish) => fish.biome === 0 && fish.depth[0] <= 8 && fish.rarity <= 2);
+    const eligible = species.filter(
+      (fish) => fish.biome === 0 && fish.depth[0] <= 8 && fish.rarity <= 2,
+    );
     const fish = weightedSpecies(eligible, expedition, this.state.sightings, rng) ?? SPECIES.sardinha;
     expedition.rod = { ...newRod(), phase: 'waiting', timer: rng.range(2.1, 4.2), speciesId: fish.id };
     return this.report('cast', text.cast);
@@ -223,11 +227,13 @@ export class Game {
     let best: FishEntity | PredatorEntity | null = null;
     let bestScore = Infinity;
     for (const candidate of candidates) {
-      if (!harpoon && 'speciesId' in candidate && !this.netEligible(SPECIES[candidate.speciesId])) continue;
+      if (!harpoon && 'speciesId' in candidate && !this.netEligible(SPECIES[candidate.speciesId]))
+        continue;
       const delta = sub(candidate.position, player.position);
       const gap = length(delta);
       const alignment = gap < 0.35 ? 1 : dot(aim, scale(delta, 1 / gap));
       if (gap > maxRange || alignment < (harpoon ? 0.82 : 0.69)) continue;
+      if (terrain.some((r) => blocksSight(player.position, candidate.position, r, -0.18))) continue;
       const score = (1 - alignment) * 5 + (gap / maxRange) * 0.65;
       if (score >= bestScore) continue;
       bestScore = score;
@@ -303,10 +309,12 @@ export class Game {
     if (!player || this.state.scene !== 'dive') return fail(text.dodgeRequiresDive);
     if (player.dodgeCooldown > 0 || player.stamina < 24) return fail(text.dodgeRestNeeded);
     const escape =
-      length(player.velocity) > 0.8 ? normalize(player.velocity) : direction(player.yaw - Math.PI / 2, 0);
+      length(player.velocity) > 0.8
+        ? normalize(player.velocity)
+        : direction(player.yaw - Math.PI / 2, 0);
     player.velocity = scale(escape, 13.2);
     player.stamina -= 24;
-    player.dodgeCooldown = 1.55;
+    player.dodgeCooldown = hasGift(this.state, 'agility') ? 1 : 1.55;
     player.invulnerability = 0.75;
     return this.report('dodge', text.dodged, { position: player.position });
   }
@@ -375,11 +383,18 @@ export class Game {
     const sprint = Boolean(input.sprint && player.stamina > 1 && length(desired) > 0.05);
     const load = Math.min(1, attributes.haulWeight / attributes.capacity);
     const momentum = player.invulnerability > 0.3 && player.dodgeCooldown > 1.05 ? 2.5 : 6.2;
-    const velocity = scale(normalize(desired), attributes.speed * (sprint ? 1.78 : 1) * (1 - load * 0.25));
+    const velocity = scale(
+      normalize(desired),
+      attributes.speed * (sprint ? 1.78 : 1) * (1 - load * 0.25),
+    );
     player.velocity = add(player.velocity, scale(sub(velocity, player.velocity), dt * momentum));
-    player.position = keepInWater(add(player.position, scale(player.velocity, dt)), attributes.maxDepth);
+    player.position = avoidReef(
+      keepInWater(add(player.position, scale(player.velocity, dt)), attributes.maxDepth),
+      0.36,
+    );
     player.concealed =
-      !sprint && SHELTERS.some((shelter) => distance(player.position, shelter.position) < shelter.radius);
+      !sprint &&
+      SHELTERS.some((shelter) => distance(player.position, shelter.position) < shelter.radius);
     player.cooldown = Math.max(0, player.cooldown - dt);
     player.invulnerability = Math.max(0, player.invulnerability - dt);
     player.dodgeCooldown = Math.max(0, player.dodgeCooldown - dt);
@@ -425,7 +440,8 @@ export class Game {
     if (!expedition) return null;
     const rng = this.random(expedition, salt);
     const scaleFactor = rng.next();
-    const weight = Math.round((data.weight[0] + (data.weight[1] - data.weight[0]) * scaleFactor) * 100) / 100;
+    const weight =
+      Math.round((data.weight[0] + (data.weight[1] - data.weight[0]) * scaleFactor) * 100) / 100;
     const attributes = this.stats();
     if (attributes.haulWeight + weight > attributes.capacity) {
       this.report('notice', text.diveFull);
@@ -453,6 +469,8 @@ export class Game {
       maxWeight: Math.max(known?.maxWeight ?? 0, weight),
       lastCatch: record,
     };
+    if (!known && data.special) this.report('unlock', data.name + ' · ' + data.special.reward);
+    this.state.sightings[data.id] = 0;
     this.state.xp += 9 + data.rarity * 7 + (known ? 0 : 8);
     this.emit({ type: 'catch', message: text.caught(data.name, record.length), record, position });
     return record;
@@ -489,7 +507,11 @@ export class Game {
     this.events.push(event);
   };
 
-  private report(type: GameEvent['type'], message: string, details: Partial<GameEvent> = {}): ActionResult {
+  private report(
+    type: GameEvent['type'],
+    message: string,
+    details: Partial<GameEvent> = {},
+  ): ActionResult {
     this.emit({ ...details, type, message });
     return ok(message);
   }

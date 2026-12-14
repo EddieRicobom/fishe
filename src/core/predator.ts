@@ -1,5 +1,13 @@
+import { avoidReef, blocksSight, terrain } from './terrain';
 import { text } from '../data/game-text';
-import type { ExpeditionState, GameEvent, PredatorEntity, PredatorKind, PredatorPhase, Vec3 } from './types';
+import type {
+  ExpeditionState,
+  GameEvent,
+  PredatorEntity,
+  PredatorKind,
+  PredatorPhase,
+  Vec3,
+} from './types';
 import { add, distance, heading, keepInWater, mix, normalize, scale, sub, vector } from './world';
 
 const ATTACK = {
@@ -85,7 +93,12 @@ export function updatePredators(
           speed = ambush ? 2.2 : 3.1;
           break;
         }
-        if (playerGap < config.detect && !player.concealed) transition(animal, 'detect', ambush ? 0.22 : 0.6);
+        if (
+          playerGap < config.detect &&
+          !player.concealed &&
+          !terrain.some((r) => blocksSight(player.position, animal.position, r))
+        )
+          transition(animal, 'detect', ambush ? 0.22 : 0.6);
         break;
       }
       case 'detect':
@@ -150,7 +163,10 @@ export function updatePredators(
       y: mix(animal.velocity.y, next.y, dt * 4),
       z: mix(animal.velocity.z, next.z, dt * 4),
     };
-    animal.position = keepInWater(add(animal.position, scale(animal.velocity, dt)), maxDepth);
+    animal.position = avoidReef(
+      keepInWater(add(animal.position, scale(animal.velocity, dt)), maxDepth),
+      0.38,
+    );
     const pointing = animal.phase === 'windup' ? offset : animal.velocity;
     if (Math.abs(pointing.x) + Math.abs(pointing.z) > 0.06) animal.yaw = heading(pointing);
   }

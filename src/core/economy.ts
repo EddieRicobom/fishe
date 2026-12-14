@@ -1,3 +1,4 @@
+import { species, type Species } from '../data/species';
 import { text } from '../data/game-text';
 import { BAITS, EQUIPMENT, FACILITIES, ORDERS, type OrderDefinition } from '../data/progression';
 import type { BaitId, CatchRecord, EquipmentId, FacilityId, GameState, PlayerStats } from './types';
@@ -5,6 +6,9 @@ import { DEEP_DEPTH, SEAFLOOR_DEPTH } from './world';
 
 export const levelAt = (xp: number) => 1 + Math.floor(xp / 50);
 
+export function hasGift(state: GameState, gift: NonNullable<Species['special']>['gift']) {
+  return species.some((f) => f.special?.gift === gift && !!state.catalog[f.id]);
+}
 export function stats(state: GameState): PlayerStats {
   const { facilities, equipment } = state;
   const level = levelAt(state.xp);
@@ -12,7 +16,7 @@ export function stats(state: GameState): PlayerStats {
     level >= 2 && facilities.research >= 1 && facilities.workshop >= 1 && equipment.tank >= 2;
   return {
     level,
-    maxAir: [45, 68, 94][equipment.tank - 1] ?? 45,
+    maxAir: ([45, 68, 94][equipment.tank - 1] ?? 45) + (hasGift(state, 'air') ? 15 : 0),
     maxHealth: 100,
     maxStamina: 100,
     capacity: 36 + (equipment.bag - 1) * 32,
@@ -44,7 +48,8 @@ export function satisfyingFish(order: OrderDefinition, inventory: CatchRecord[])
     )
     .filter(
       (fish, index, list) =>
-        order.id !== 'deep-survey' || list.findIndex((other) => other.speciesId === fish.speciesId) === index,
+        order.id !== 'deep-survey' ||
+        list.findIndex((other) => other.speciesId === fish.speciesId) === index,
     );
 }
 

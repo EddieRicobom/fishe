@@ -113,7 +113,8 @@ export const BAITS: Record<
   },
   glow: {
     name: 'Isca luminosa',
-    description: 'Uma receita de cultivo bioluminescente para expedições noturnas.',
+    description:
+      'Receita bioluminescente. À noite, aumenta a chance de encontros raros em 16 pontos percentuais.',
     level: 2,
     facility: 'research',
   },

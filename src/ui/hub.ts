@@ -1,53 +1,260 @@
 import type { Game } from '../core/game';
-import type { BaitId, EquipmentId, FacilityId } from '../core/types';
+import type { ActionResult, BaitId, CatchRecord, EquipmentId, FacilityId } from '../core/types';
 import { species } from '../data/species';
-import { EQUIPMENT, FACILITIES, BAITS, ORDERS } from '../data/progression';
+import { EQUIPMENT, FACILITIES, BAITS, ORDERS, WEATHER, BIOMES } from '../data/progression';
 import { HUB_TEXT as t } from '../data/hubText';
-import { createElement, Sun, CloudRain } from 'lucide';
+import { pt } from '../data/pt';
+import { icon } from './menu';
+import {
+  ArrowRight,
+  BadgeCheck,
+  CloudRain,
+  Compass,
+  Fish,
+  LockKeyhole,
+  Moon,
+  Pause,
+  Shell,
+  Sun,
+  Waves,
+} from 'lucide';
 import './hub.css';
 
 type Tab = keyof typeof t.tabs;
+const entries = <T extends Record<string, unknown>>(data: T) =>
+  Object.entries(data) as [keyof T & string, T[keyof T]][];
+const cash = (n: number) => `${icon(Shell)} ${n}`;
+const escape = (s: string) =>
+  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;').replaceAll('>', '&gt;');
+const btn = (label: string, action: string, id = '', disabled = false, active = false) =>
+  `<button data-action="${action}" data-id="${escape(id)}" ${disabled ? 'disabled' : ''} class="${active ? 'active' : ''}">${label}</button>`;
+function row(title: string, body: string, actions = '', caption = '') {
+  return `<article><div>${caption ? `<small>${caption}</small>` : ''}<strong>${title}</strong><p>${body}</p></div>${actions ? `<aside>${actions}</aside>` : ''}</article>`;
+}
+const dimensions = (fish: CatchRecord) => `${fish.length} cm · ${fish.weight.toFixed(2)} kg`;
 export class Hub {
   private tab: Tab = 'orders';
   private message = '';
   private departure: 'day' | 'night' = 'day';
-  constructor(private root: HTMLElement, private game: Game, private onChange: () => void, private onPause: () => void) {}
-  get tank(): string[] | null { return this.tab === 'aquarium' ? this.game.state.aquarium.map(f => f.speciesId) : null; }
-  private action(fn: () => {ok:boolean;message:string}) { const result = fn(); this.message = result.message; this.onChange(); if (this.game.state.scene === 'hub') this.render(); }
-  render(): void {
-    const scroll = this.root.querySelector('.hub-content')?.scrollTop ?? 0;
+  constructor(
+    private root: HTMLElement,
+    private game: Game,
+    private onChange: () => void,
+    private onPause: () => void,
+  ) {}
+  get tank(): string[] | null {
+    return this.tab === 'aquarium' ? this.game.state.aquarium.map((f) => f.speciesId) : null;
+  }
+  private action(fn: () => ActionResult) {
+    const result = fn();
+    this.message = result.message;
+    this.onChange();
+    if (this.game.state.scene === 'hub') this.render();
+  }
+  private list() {
     const s = this.game.state;
-    const name = (id:string) => species.find(f => f.id === id)?.name ?? id;
-    const escape = (value: unknown) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
-    const card = (title:string, detail:string, button = '') => `<article class="hub-card"><div class="hub-row"><strong>${escape(title)}</strong>${button}</div><div class="hub-muted">${escape(detail)}</div></article>`;
-    const btn = (label:string, action:string, id = '') => `<button data-action="${action}" data-id="${escape(id)}">${escape(label)}</button>`;
-    let content = '';
-    if (this.tab === 'inventory') content = `${btn('Vender tudo','sellAll')}${s.inventory.map(f => card(name(f.speciesId), `${f.weight.toFixed(1)} kg · ${f.length.toFixed(0)} cm · ${f.value} moedas`, btn('Vender','sell',f.id) + btn('Expor','exhibit',f.id))).join('')}`;
-    if (this.tab === 'aquarium') content = s.aquarium.map(f => card(name(f.speciesId), `${f.length.toFixed(0)} cm · ${f.weight.toFixed(1)} kg`, btn('Retirar','remove',f.id))).join('');
-    if (this.tab === 'catalog') content = `<div class="hub-card">${[0, 1].map(b => `${b === 0 ? 'Recife' : 'Zona Crepuscular'}: ${species.filter(f => f.biome === b && s.catalog[f.id]).length}/${species.filter(f => f.biome === b).length} espécies`).join(' · ')}</div>` + species.map(f => { const entry = s.catalog[f.id]; return card(entry ? f.name : '???', entry ? `${f.description} · ${entry.count} capturas · recordes: ${entry.maxLength.toFixed(0)} cm, ${entry.maxWeight.toFixed(1)} kg · última: ${entry.lastCatch.biome === 'reef' ? 'Recife' : 'Zona Crepuscular'}, ${entry.lastCatch.depth.toFixed(0)} m, ${entry.lastCatch.hour.toFixed(0)}h, ${entry.lastCatch.weather === 'clear' ? 'céu limpo' : 'chuva'}, ${BAITS[entry.lastCatch.bait].name}` : f.hint); }).join('');
-    if (this.tab === 'orders') content = ORDERS.map(o => card(o.title + ' · ' + o.npc, o.description + ' · recompensa: ' + o.reward + ' moedas · prazo: expedição ' + s.orders[o.id].deadline + (s.orders[o.id].completed ? ' · concluída' : ''), btn('Entregar','order',o.id))).join('');
-    if (this.tab === 'workshop') content = `<span class="hub-tag">Equipamentos</span>${Object.entries(EQUIPMENT).map(([id,e]) => card(e.name + ' · nível ' + s.equipment[id as EquipmentId], e.description + ' · custo: ' + (e.costs[s.equipment[id as EquipmentId] - 1] ?? 'máximo'), btn('Melhorar','equipment',id))).join('')}<span class="hub-tag">Estação</span>${Object.entries(FACILITIES).map(([id,f]) => card(f.name, f.effect + ' · ' + (s.facilities[id as FacilityId] ? 'instalada' : f.cost + ' moedas'), btn('Melhorar','facility',id))).join('')}<span class="hub-tag">Isca selecionada</span><div class="hub-actions">${Object.entries(BAITS).map(([id,b]) => btn(b.name + (s.bait === id ? ' ✓' : ''),'bait',id)).join('')}</div>`;
-    this.root.innerHTML = `<div class="hub"><header class="hub-top"><div class="hub-brand">Maré Rara</div><div class="hub-stats"><div class="hub-pill"><span class="hub-weather-icon"></span> ${s.forecast === 'clear' ? t.clear : t.rain}</div><div class="hub-pill">${t.level} ${Math.floor(s.xp / 50) + 1} · ${s.xp} XP</div><div class="hub-pill">${s.coins} ${t.coins}</div><div class="hub-pill">${t.trip} ${s.trip + 1}</div><button data-action="pause">${t.pause}</button></div></header><section class="hub-panel ${['catalog','inventory','workshop'].includes(this.tab) ? 'hub-panel-wide' : ''}"><div class="hub-tag">${t.harbor}</div><h1>${t.title}</h1><p class="hub-sub">${t.subtitle} · ${t.bait}: ${BAITS[s.bait].name}</p><p class="hub-sub">${t.deep} · ${Math.floor(s.xp / 50) + 1 >= 2 ? "✓" : "○"} reputação · ${s.facilities.workshop ? "✓" : "○"} oficina · ${s.facilities.research ? "✓" : "○"} pesquisa · ${s.equipment.tank >= 2 ? "✓" : "○"} cilindro</p><nav class="hub-tabs">${Object.entries(t.tabs).map(([key,label]) => `<button data-tab="${key}" class="${key === this.tab ? 'active' : ''}">${label}</button>`).join('')}</nav><div class="hub-content">${content || `<p class="hub-empty">${t.empty}</p>`}</div><p class="hub-sub">${escape(this.message || t.tip)}</p><div class="hub-departure"><span>${t.departure}</span><button data-action="day" class="${this.departure === 'day' ? 'active' : ''}">${t.day}</button><button data-action="night" class="${this.departure === 'night' ? 'active' : ''}">${t.night}</button></div><footer class="hub-footer"><button class="primary" data-action="start">${t.start} →</button></footer></section></div>`;
-    const contentElement = this.root.querySelector<HTMLElement>('.hub-content');
-    if (contentElement) contentElement.scrollTop = scroll;
-    this.root.querySelector('.hub-weather-icon')?.appendChild(createElement(s.forecast === 'clear' ? Sun : CloudRain));
-    this.root.querySelectorAll<HTMLButtonElement>('button').forEach(el => el.onclick = () => {
-      if (el.dataset.tab) { this.tab = el.dataset.tab as Tab; this.onChange(); this.render(); return; }
-      const id = el.dataset.id ?? '';
-      switch (el.dataset.action) {
-        case 'pause': this.onPause(); break;
-        case 'day': this.departure = 'day'; this.render(); break;
-        case 'night': this.departure = 'night'; this.render(); break;
-        case 'start': this.action(() => this.game.startExpedition(this.departure)); break;
-        case 'sellAll': this.action(() => this.game.sellAll()); break;
-        case 'sell': this.action(() => this.game.sell(id)); break;
-        case 'exhibit': this.action(() => this.game.exhibit(id)); break;
-        case 'remove': this.action(() => this.game.removeExhibit(id)); break;
-        case 'order': this.action(() => this.game.fulfillOrder(id)); break;
-        case 'equipment': this.action(() => this.game.buyEquipment(id as EquipmentId)); break;
-        case 'facility': this.action(() => this.game.buyFacility(id as FacilityId)); break;
-        case 'bait': this.action(() => this.game.selectBait(id as BaitId)); break;
-      }
-    });
+    const name = (id: string) => species.find((f) => f.id === id)?.name ?? '—';
+    switch (this.tab) {
+      case 'orders':
+        return ORDERS.map((o) => {
+          const state = s.orders[o.id],
+            done = state.completed,
+            count = Math.min(this.game.orderMatches(o.id).length, o.count);
+          return row(
+            o.title,
+            o.description,
+            btn(
+              done ? t.completed : t.deliver + ' · ' + count + '/' + o.count,
+              'order',
+              o.id,
+              done || count < o.count,
+              !done && count === o.count,
+            ),
+            `${o.npc} &nbsp; · &nbsp; ${cash(o.reward)} &nbsp; +${o.xp} XP ${done ? '' : ' · ' + t.by + ' ' + state.deadline}`,
+          );
+        }).join('');
+      case 'inventory':
+        return !s.inventory.length
+          ? t.emptyStock
+          : btn(
+              t.sellAll + ' · ' + cash(s.inventory.reduce((n, f) => n + this.game.saleValue(f.id), 0)),
+              'sellAll',
+            ) +
+              s.inventory
+                .map((f) =>
+                  row(
+                    name(f.speciesId),
+                    dimensions(f) + ' · ' + t.tool[f.method],
+                    btn(t.sold + ' ' + cash(this.game.saleValue(f.id)), 'sell', f.id) +
+                      btn(t.exhibit, 'exhibit', f.id),
+                    pt.levels[f.rarity],
+                  ),
+                )
+                .join('');
+      case 'aquarium':
+        return (
+          `<div class="hub-tag">${s.aquarium.length} / ${s.facilities.aquarium ? 10 : 3} ${t.inTank}</div>` +
+          (s.aquarium
+            .map((f) => row(name(f.speciesId), dimensions(f), btn(t.remove, 'remove', f.id)))
+            .join('') || t.emptyTank)
+        );
+      case 'catalog':
+        return (
+          `<div class="hub-tag">${Object.values(BIOMES)
+            .map((b, i) => {
+              const local = species.filter((f) => f.biome === i);
+              return b.name + ' ' + local.filter((f) => s.catalog[f.id]).length + '/' + local.length;
+            })
+            .join(' &nbsp; · &nbsp; ')}</div>` +
+          species
+            .map((f) => {
+              const entry = s.catalog[f.id],
+                last = entry?.lastCatch;
+              const region = Object.values(BIOMES)[f.biome];
+              const caption = `${region.name} · ${f.depth.join('–')} m · ${pt.levels[f.rarity]}`;
+              const hint =
+                f.hint +
+                (f.rarity > 1
+                  ? ' ' + t.bait + ' · ' + f.bait.map((i) => Object.values(BAITS)[i].name).join(' / ')
+                  : '');
+              const gift = entry && f.special ? '<br>' + f.special.reward : '';
+              const info = entry
+                ? `${f.description}<br>${entry.count} ${t.caught} · ${t.record} ${entry.maxLength} cm / ${entry.maxWeight} kg<br>${t.last} · ${dimensions(last)} · ${BIOMES[last.biome].name} · ${last.depth} m · ${last.hour}h · ${WEATHER[last.weather]} · ${BAITS[last.bait].name} · ${t.tool[last.method]}`
+                : '';
+              return row(
+                entry ? f.name : t.unknown,
+                (info ? info + gift + '<br>' : '') + hint,
+                '',
+                caption,
+              );
+            })
+            .join('')
+        );
+      case 'workshop':
+        return (
+          `<div class="hub-tag">${t.equipment}</div>` +
+          entries(EQUIPMENT)
+            .map(([id, e]) => {
+              const tier = s.equipment[id],
+                cost = e.costs[tier - 1];
+              return row(
+                e.name + ' · ' + ['I', 'II', 'III'][tier - 1],
+                e.description + ' ' + e.tiers[tier - 1] + (tier < 3 ? ' → ' + e.tiers[tier] : ''),
+                btn(cost ? t.upgrade + ' ' + cash(cost) : t.max, 'equipment', id, !cost),
+              );
+            })
+            .join('') +
+          `<div class="hub-tag">${t.facility}</div>` +
+          entries(FACILITIES)
+            .map(([id, f]) =>
+              row(
+                f.name,
+                f.effect,
+                btn(
+                  s.facilities[id] ? t.installed : t.install + ' ' + cash(f.cost),
+                  'facility',
+                  id,
+                  !!s.facilities[id],
+                ),
+              ),
+            )
+            .join('')
+        );
+    }
+  }
+  render(reset = false) {
+    const scroll = reset ? 0 : (this.root.querySelector('.hub-content')?.scrollTop ?? 0);
+    const s = this.game.state,
+      stats = this.game.stats();
+    const requirements = [
+      stats.level >= 2,
+      s.facilities.workshop,
+      s.facilities.research,
+      s.equipment.tank >= 2,
+    ];
+    const progress = stats.deepUnlocked
+      ? `${icon(BadgeCheck)} ${t.license}`
+      : `${icon(LockKeyhole)} ${t.deep} &nbsp; ${requirements.map((ok, i) => `<span class="${ok ? 'met' : ''}">${ok ? '✓' : '○'} ${t.requirements[i]}</span>`).join(' ')}`;
+    this.root.innerHTML = `<div class="hub">
+    <header class="hub-top"><div class="hub-brand">${icon(Waves)} ${pt.title}</div>
+     <div class="hub-stats">
+      <div>${icon(s.forecast === 'clear' ? Sun : CloudRain)} ${WEATHER[s.forecast]}</div>
+      <div>${icon(Compass)} ${t.level} ${stats.level} · ${s.xp} XP</div>
+      <div>${cash(s.coins)} ${t.coins}</div>
+      <button data-action="pause" title="${t.pause}" aria-label="${t.pause}">${icon(Pause)}</button>
+     </div></header>
+    <section class="hub-panel">
+     <div class="hub-tag">${t.harbor} &nbsp; / &nbsp; ${t.trip} ${String(s.trip + 1).padStart(2, '0')}</div>
+     <h1>${t.title}</h1>
+     <div class="hub-license">${progress}</div>
+     <nav>${entries(t.tabs)
+       .map(
+         ([id, label]) =>
+           `<button data-tab="${id}" class="${id === this.tab ? 'active' : ''}">${label}</button>`,
+       )
+       .join('')}</nav>
+     <div class="hub-content">${this.list()}</div>
+     <div class="hub-tip">${escape(this.message || t.tips[this.tab])}</div>
+     <div class="hub-departure">
+      <label>${icon(Fish)} ${t.bait}
+       <select id="baitChoice">${entries(BAITS)
+         .map(
+           ([id, b]) =>
+             `<option title="${b.description}" value="${id}" ${s.bait === id ? 'selected' : ''}>${b.name}</option>`,
+         )
+         .join('')}</select></label>
+      <div>${btn(icon(Sun) + t.day, 'day', '', false, this.departure === 'day')}${btn(icon(Moon) + t.night, 'night', '', false, this.departure === 'night')}</div>
+     </div>
+     <button data-action="start" class="primary">${t.start} ${icon(ArrowRight)}</button>
+    </section></div>`;
+    this.root.querySelector('.hub-content')!.scrollTop = scroll;
+    const select = this.root.querySelector('select')!;
+    select.onchange = () => this.action(() => this.game.selectBait(select.value as BaitId));
+    this.root.querySelectorAll('button').forEach(
+      (el) =>
+        (el.onclick = () => {
+          if (el.dataset.tab) {
+            this.tab = el.dataset.tab as Tab;
+            this.message = '';
+            this.render(true);
+            return;
+          }
+          const id = el.dataset.id ?? '';
+          switch (el.dataset.action) {
+            case 'pause':
+              this.onPause();
+              break;
+            case 'day':
+            case 'night':
+              this.departure = el.dataset.action;
+              this.render();
+              break;
+            case 'start':
+              this.action(() => this.game.startExpedition(this.departure));
+              break;
+            case 'sellAll':
+              this.action(() => this.game.sellAll());
+              break;
+            case 'sell':
+              this.action(() => this.game.sell(id));
+              break;
+            case 'exhibit':
+              this.action(() => this.game.exhibit(id));
+              break;
+            case 'remove':
+              this.action(() => this.game.removeExhibit(id));
+              break;
+            case 'order':
+              this.action(() => this.game.fulfillOrder(id));
+              break;
+            case 'equipment':
+              this.action(() => this.game.buyEquipment(id as EquipmentId));
+              break;
+            case 'facility':
+              this.action(() => this.game.buyFacility(id as FacilityId));
+              break;
+          }
+        }),
+    );
   }
 }
