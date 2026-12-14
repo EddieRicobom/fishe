@@ -85,6 +85,7 @@ export function updatePredators(
   dt: number,
   maxDepth: number,
   emit: (event: GameEvent) => void,
+  damageScale = 1,
 ): void {
   for (const animal of expedition.predators) {
     const player = expedition.player;
@@ -167,12 +168,13 @@ export function updatePredators(
         speed = config.chase * 0.5;
         if (animal.timer <= 0) {
           if (!loseInterest && playerGap < config.reach + 0.6 && player.invulnerability <= 0) {
-            player.health = Math.max(0, player.health - config.damage);
+            const damage = Math.max(1, Math.round(config.damage * damageScale));
+            player.health = Math.max(0, player.health - damage);
             player.invulnerability = 1.15;
             emit({
               type: 'damage',
               message: text.predatorBite(config.name),
-              amount: config.damage,
+              amount: damage,
               position: player.position,
               predator: animal.kind,
             });

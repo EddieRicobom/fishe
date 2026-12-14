@@ -1,19 +1,43 @@
-import { hasGift } from './economy';
-import { avoidReef, blocksSight, terrain } from './terrain';
-import { text } from '../data/game-text';
-import { BAITS, BIOMES, EQUIPMENT, FACILITIES, ORDERS } from '../data/progression';
-import { species, type Species } from '../data/species';
+import { BOSSES } from '../data/bosses';
+import { makeBosses, updateBosses } from './boss';
 import {
+  aquariumCapacity,
+  aquariumIncome,
   baitReason,
+  facilityCost,
   facilityReason,
+  hasGift,
+  hasResearch,
   licenseRequirements,
+  licensedDepth,
+  mealBuff,
   nextDiveLicense,
   orderReason,
+  orderUnlocked,
+  recipeMatches,
+  recipeReason,
+  recipeYield,
+  researchReason,
   saleValue,
   satisfyingFish,
   stats,
   upgradeReason,
 } from './economy';
+import { avoidReef, blocksSight, terrain } from './terrain';
+import { text } from '../data/game-text';
+import {
+  AQUARIUM_CARE_LIMIT,
+  AQUARIUM_FEED_COST,
+  AQUARIUM_FEED_TRIPS,
+  BAITS,
+  BIOMES,
+  EQUIPMENT,
+  FACILITIES,
+  ORDERS,
+  RECIPES,
+  RESEARCH_PROJECTS,
+} from '../data/progression';
+import { species, type Species } from '../data/species';
 import { SPECIES, conditionsMatch, createFish, updateFish, weightedSpecies } from './fish';
 import { makePredators, repel, updatePredators } from './predator';
 import { lose, newRod, rodTick } from './rod';
@@ -21,6 +45,7 @@ import { SAVE_KEY, browserStorage, freshState, readSave } from './save';
 import type {
   ActionResult,
   BaitId,
+  BossEntity,
   CatchMethod,
   CatchRecord,
   DiveInput,
@@ -32,6 +57,8 @@ import type {
   GameState,
   PlayerState,
   PredatorEntity,
+  RecipeId,
+  ResearchId,
   Settings,
   StorageLike,
   TimeOfDay,
@@ -118,22 +145,31 @@ export class Game {
     return this.save();
   }
 
+  private refreshOrders() {
+    for (const order of ORDERS) {
+      const progress = this.state.orders[order.id];
+      if (!progress || progress.completed || !orderUnlocked(this.state, order)) continue;
+      if (this.state.trip > progress.deadline) progress.deadline = this.state.trip + order.duration;
+    }
+  }
+
   startExpedition(time?: TimeOfDay): ActionResult {
     if (this.state.scene !== 'hub') return fail(text.expeditionActive);
     const hour = time ? (time === 'day' ? 9 : 21) : this.forecastHour();
     this.state.trip++;
-    for (const order of ORDERS) {
-      const progress = this.state.orders[order.id];
-      if (!progress.completed && this.state.trip > progress.deadline)
-        progress.deadline = this.state.trip + order.duration;
+    this.refreshOrders();
+    const meal =
+      this.state.meal && (this.state.dishes[this.state.meal] ?? 0) > 0 ? this.state.meal : null;
+    if (meal) {
+      this.state.dishes[meal]--;
+      this.state.meal = null;
     }
-    const attributes = this.stats();
     const player: PlayerState = {
       position: { ...DIVE_ENTRY },
       velocity: vector(),
       yaw: 0,
       pitch: 0,
-      air: attributes.maxAir,
+      air: 0,
       health: 100,
       stamina: 100,
       weapon: 'harpoon',
@@ -145,7 +181,7 @@ export class Game {
     };
     this.state.expedition = {
       seed: (this.state.seed + Math.imul(this.state.trip, 2654435761)) >>> 0,
-      depthLimit: attributes.maxDepth,
+      depthLimit: licensedDepth(this.state),
       clock: 0,
       diveClock: 0,
       hour,
@@ -155,10 +191,16 @@ export class Game {
       haul: [],
       fish: [],
       predators: [],
+      bosses: [],
       rod: newRod(),
+      meal,
       deepVisited: false,
       distraction: null,
     };
+    const attributes = this.stats();
+    this.state.expedition.player.air = attributes.maxAir;
+    this.state.expedition.player.stamina = attributes.maxStamina;
+    this.state.expedition.depthLimit = attributes.maxDepth;
     return this.changeScene('boat', text.departed);
   }
 
@@ -169,6 +211,7 @@ export class Game {
     if (expedition.predators.length === 0) {
       expedition.fish = createFish(this.state, expedition, attributes.maxDepth);
       expedition.predators = makePredators(attributes.maxDepth);
+      expedition.bosses = makeBosses(attributes.maxDepth, this.state.bosses);
       for (const fish of species) {
         if (
           fish.rarity >= 2 &&
@@ -185,7 +228,7 @@ export class Game {
       yaw: 0,
       pitch: 0,
       air: attributes.maxAir,
-      stamina: 100,
+      stamina: attributes.maxStamina,
       invulnerability: 2,
     });
     expedition.rod = newRod();
@@ -231,7 +274,7 @@ export class Game {
     return this.report('cast', text.cast);
   }
 
-  target(): FishEntity | PredatorEntity | null {
+  target(): FishEntity | PredatorEntity | BossEntity | null {
     const expedition = this.state.expedition;
     if (!expedition || this.state.scene !== 'dive') return null;
     const player = expedition.player;
@@ -239,8 +282,14 @@ export class Game {
     const harpoon = player.weapon === 'harpoon';
     const maxRange = harpoon ? attributes.harpoonRange : attributes.netRange;
     const aim = direction(player.yaw, player.pitch);
-    const candidates = harpoon ? [...expedition.fish, ...expedition.predators] : expedition.fish;
-    let best: FishEntity | PredatorEntity | null = null;
+    const candidates: (FishEntity | PredatorEntity | BossEntity)[] = harpoon
+      ? [
+          ...expedition.fish,
+          ...expedition.predators,
+          ...expedition.bosses.filter((boss) => boss.phase !== 'defeated'),
+        ]
+      : expedition.fish;
+    let best: FishEntity | PredatorEntity | BossEntity | null = null;
     let bestScore = Infinity;
     for (const candidate of candidates) {
       if (!harpoon && 'speciesId' in candidate && !this.netEligible(SPECIES[candidate.speciesId]))
@@ -279,6 +328,7 @@ export class Game {
       );
     this.emit({ type: 'shot', position: player.position, target: end, weapon });
     if (!target) return this.report('miss', weapon === 'net' ? text.netMiss : text.harpoonMiss);
+    if ('bossId' in target) return this.hitBoss(target);
     if ('kind' in target) {
       repel(target, player.position);
       return this.report('repel', text.repelled, {
@@ -312,6 +362,42 @@ export class Game {
     expedition.fish = expedition.fish.filter((fish) => !landed.has(fish.id));
     if (landed.size) this.save();
     return landed.size ? ok(text.captureRegistered) : fail(text.bagFull);
+  }
+
+  private hitBoss(boss: BossEntity): ActionResult {
+    const expedition = this.state.expedition;
+    if (!expedition) return fail(text.fireRequiresDive);
+    const definition = BOSSES[boss.bossId];
+    const tier = this.state.equipment.harpoon;
+    const base = tier >= 5 ? 4 : tier >= 4 ? 3 : tier >= 2 ? 2 : 1;
+    const exposed = boss.phase === 'recover';
+    const damage = base + (exposed ? 2 : 0);
+    boss.health = Math.max(0, boss.health - damage);
+    if (boss.health > 0) {
+      return this.report('notice', text.bossHit(definition.name, damage), {
+        position: boss.position,
+        boss: boss.bossId,
+      });
+    }
+    boss.phase = 'defeated';
+    boss.timer = 0;
+    boss.velocity = vector();
+    const record = (this.state.bosses[boss.bossId] ??= { defeated: 0, bestTime: null });
+    record.defeated += 1;
+    const elapsed = Math.round(expedition.clock * 10) / 10;
+    record.bestTime = record.bestTime === null ? elapsed : Math.min(record.bestTime, elapsed);
+    this.state.coins += definition.reward.coins;
+    this.state.xp += definition.reward.xp;
+    this.save();
+    return this.report(
+      'boss',
+      text.bossDefeated(definition.name, definition.reward.coins, definition.reward.xp),
+      {
+        position: boss.position,
+        boss: boss.bossId,
+        amount: definition.reward.coins,
+      },
+    );
   }
 
   switchWeapon(): ActionResult {
@@ -430,7 +516,9 @@ export class Game {
       if (expedition.distraction.time <= 0) expedition.distraction = null;
     }
     const depth = -player.position.y;
-    const airRate = 0.72 + Number(sprint) * 0.42 + Number(depth >= DEEP_DEPTH) * 0.22;
+    const airEfficiency = hasResearch(this.state, 'conservacao') ? 0.82 : 1;
+    const airRate =
+      (0.72 + Number(sprint) * 0.42 + Number(depth >= DEEP_DEPTH) * 0.22) * airEfficiency;
     player.air = clamp(player.air + dt * (depth <= 0.63 ? 14 : -airRate), 0, attributes.maxAir);
     player.stamina = clamp(
       player.stamina + dt * (sprint ? -18 : 13 + (this.state.equipment.fins - 1) * 2),
@@ -442,8 +530,10 @@ export class Game {
       this.state.xp += 18;
       this.report('unlock', text.deepReached);
     }
+    const defense = 1 - (mealBuff(expedition.meal).defense ?? 0);
     updateFish(expedition, dt, attributes.maxDepth, sprint);
-    updatePredators(expedition, dt, attributes.maxDepth, this.emit);
+    updatePredators(expedition, dt, attributes.maxDepth, this.emit, defense);
+    updateBosses(expedition, dt, attributes.maxDepth, this.emit, defense);
     if (player.air <= 0 || player.health <= 0) this.rescue(player.air <= 0);
   }
 
@@ -473,6 +563,7 @@ export class Game {
       this.report('notice', text.diveFull);
       return null;
     }
+    const buff = mealBuff(expedition.meal);
     const record: CatchRecord = {
       id: `${this.state.trip}-${Object.values(this.state.catalog).reduce((sum, entry) => sum + entry.count, 0) + 1}`,
       speciesId: data.id,
@@ -485,7 +576,7 @@ export class Game {
       bait: expedition.bait,
       rarity: data.rarity,
       method,
-      value: Math.round(data.value * (0.84 + scaleFactor * 0.32)),
+      value: Math.round(data.value * (0.84 + scaleFactor * 0.32) * (1 + (buff.sale ?? 0))),
     };
     expedition.haul.push(record);
     const known = this.state.catalog[data.id];
@@ -497,7 +588,7 @@ export class Game {
     };
     if (!known && data.special) this.report('unlock', data.name + ' · ' + data.special.reward);
     this.state.sightings[data.id] = 0;
-    this.state.xp += 9 + data.rarity * 7 + (known ? 0 : 8);
+    this.state.xp += Math.round((9 + data.rarity * 7 + (known ? 0 : 8)) * (1 + (buff.xp ?? 0)));
     this.emit({ type: 'catch', message: text.caught(data.name, record.length), record, position });
     return record;
   }
@@ -517,7 +608,9 @@ export class Game {
     if (!expedition) return;
     this.state.inventory.push(...expedition.haul);
     if (this.state.facilities.aquarium && (expedition.haul.length > 0 || expedition.clock >= 30)) {
-      this.state.coins += this.state.aquarium.length * 3;
+      const income = aquariumIncome(this.state);
+      this.state.coins += income;
+      if (income > 0 && this.state.aquariumCare > 0) this.state.aquariumCare--;
     }
     this.state.expedition = null;
     this.state.forecast = this.state.trip % 2 === 0 ? 'clear' : 'rain';
@@ -578,11 +671,15 @@ export class Game {
   buyFacility(id: FacilityId): ActionResult {
     if (this.state.scene !== 'hub') return fail(text.facilityRequiresHub);
     const reason = facilityReason(this.state, id);
-    if (reason) return fail(reason);
+    const cost = facilityCost(this.state, id);
+    if (reason || cost === null) return fail(reason ?? text.facilityMaxed);
     const previousDepth = this.stats().maxDepth;
-    this.state.coins -= FACILITIES[id].cost;
+    this.state.coins -= cost;
     this.state.facilities[id]++;
-    return this.purchase(text.facilityUpgraded(FACILITIES[id].name), previousDepth);
+    return this.purchase(
+      text.facilityUpgraded(FACILITIES[id].name, this.state.facilities[id]),
+      previousDepth,
+    );
   }
 
   private purchase(message: string, previousDepth: number): ActionResult {
@@ -610,6 +707,11 @@ export class Game {
     this.state.inventory = this.state.inventory.filter((fish) => !matches.has(fish.id));
     const previousDepth = this.stats().maxDepth;
     this.state.orders[id].completed = true;
+    for (const next of ORDERS) {
+      if (next.requires !== id) continue;
+      const progress = this.state.orders[next.id];
+      if (progress && !progress.completed) progress.deadline = this.state.trip + next.duration;
+    }
     this.state.coins += order.reward;
     this.state.xp += order.xp;
     this.save();
@@ -640,10 +742,73 @@ export class Game {
     return this.report('sale', text.saleCompleted(total), { amount: total });
   }
 
+  cook(id: RecipeId): ActionResult {
+    if (this.state.scene !== 'hub') return fail(text.cookingRequiresHub);
+    const reason = recipeReason(this.state, id);
+    if (reason) return fail(reason);
+    const recipe = RECIPES[id];
+    const matches = new Set(
+      recipeMatches(recipe, this.state.inventory)
+        .slice(0, recipe.requirements.count)
+        .map((fish) => fish.id),
+    );
+    this.state.inventory = this.state.inventory.filter((fish) => !matches.has(fish.id));
+    const portions = recipeYield(this.state);
+    const previousDepth = this.stats().maxDepth;
+    this.state.dishes[id] = (this.state.dishes[id] ?? 0) + portions;
+    this.state.xp += 5;
+    this.save();
+    this.reportDepthUnlock(previousDepth);
+    return this.report('cook', text.dishCooked(recipe.name, portions), { amount: portions });
+  }
+
+  selectMeal(id: RecipeId | null): ActionResult {
+    if (this.state.scene !== 'hub') return fail(text.cookingRequiresHub);
+    if (id === null) {
+      this.state.meal = null;
+      this.save();
+      return this.report('notice', text.mealCleared);
+    }
+    const recipe = RECIPES[id];
+    if (!recipe) return fail(text.orderUnavailable);
+    if ((this.state.dishes[id] ?? 0) <= 0) return fail(text.dishUnavailable);
+    this.state.meal = id;
+    this.save();
+    return this.report('notice', text.mealSelected(recipe.name));
+  }
+
+  feedAquarium(): ActionResult {
+    if (this.state.scene !== 'hub') return fail(text.aquariumRequiresHub);
+    if (!this.state.facilities.aquarium) return fail(text.aquariumNeedsTank);
+    if (!this.state.aquarium.length) return fail(text.aquariumEmpty);
+    if (this.state.aquariumCare >= AQUARIUM_CARE_LIMIT) return fail(text.aquariumCareFull);
+    if (this.state.coins < AQUARIUM_FEED_COST) return fail(text.insufficientCoins);
+    this.state.coins -= AQUARIUM_FEED_COST;
+    const granted = Math.min(
+      AQUARIUM_FEED_TRIPS,
+      AQUARIUM_CARE_LIMIT - this.state.aquariumCare,
+    );
+    this.state.aquariumCare += granted;
+    this.save();
+    return this.report('notice', text.aquariumFed(granted));
+  }
+
+  researchProject(id: ResearchId): ActionResult {
+    if (this.state.scene !== 'hub') return fail(text.researchRequiresHub);
+    const reason = researchReason(this.state, id);
+    if (reason) return fail(reason);
+    const project = RESEARCH_PROJECTS[id];
+    const previousDepth = this.stats().maxDepth;
+    this.state.coins -= project.cost;
+    this.state.research[id] = true;
+    this.save();
+    this.reportDepthUnlock(previousDepth);
+    return this.report('research', text.researchDone(project.name), { amount: project.cost });
+  }
+
   exhibit(id: string): ActionResult {
     if (this.state.scene !== 'hub') return fail(text.aquariumRequiresHub);
-    if (this.state.aquarium.length >= (this.state.facilities.aquarium ? 10 : 3))
-      return fail(text.aquariumFull);
+    if (this.state.aquarium.length >= aquariumCapacity(this.state)) return fail(text.aquariumFull);
     const index = this.state.inventory.findIndex((fish) => fish.id === id);
     if (index < 0) return fail(text.fishUnavailable);
     this.state.aquarium.push(this.state.inventory.splice(index, 1)[0]);

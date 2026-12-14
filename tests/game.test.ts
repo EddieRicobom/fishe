@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/core/game';
 import { conditionsMatch, createFish } from '../src/core/fish';
-import { decodeSave, SAVE_KEY } from '../src/core/save';
+import { decodeSave, SAVE_KEY, SAVE_VERSION } from '../src/core/save';
 import type { BaitId, ExpeditionState, StorageLike, Weather } from '../src/core/types';
 import { species } from '../src/data/species';
 
@@ -74,7 +74,7 @@ describe('campanha e persistência', () => {
     storage.setItem(SAVE_KEY, '{"version":0,"seed":8,"coins":95,"settings":{"quality":"low"}}');
     const game = new Game(storage);
     expect(game.state).toMatchObject({
-      version: 2,
+      version: SAVE_VERSION,
       seed: 8,
       coins: 95,
       scene: 'hub',

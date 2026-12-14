@@ -137,12 +137,14 @@ export function createFish(
       }
       const attempts = state.sightings[fish.id] ?? 0;
       const chance = [0.0, 0.0, 0.63, 0.47, 0.35, 0.22][fish.rarity] ?? 0.22;
+      const researchBoost = state.research?.acustica ? 0.08 : 0;
       if (
         rng.next() <=
           Math.min(
             1,
             chance +
               attempts * 0.27 +
+              researchBoost +
               (expedition.bait === 'glow' && isNight(expedition.hour) ? 0.16 : 0),
           ) ||
         attempts >= 3

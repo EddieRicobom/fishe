@@ -12,9 +12,28 @@ export type Weapon = 'harpoon' | 'net';
 export type CatchMethod = Weapon | 'rod';
 export type PredatorKind = 'territorial' | 'ambush' | 'stalker';
 export type PredatorPhase = 'patrol' | 'detect' | 'windup' | 'chase' | 'bite' | 'retreat';
+export type BossId = 'manta-sombria' | 'serpente-fumegante' | 'leviata-abissal';
+export type BossPhase = 'patrol' | 'circle' | 'windup' | 'charge' | 'recover' | 'retreat' | 'defeated';
 export type EquipmentId = 'tank' | 'fins' | 'harpoon' | 'net' | 'lamp' | 'bag';
-export type FacilityId = 'aquarium' | 'workshop' | 'market' | 'research';
+export type FacilityId = 'aquarium' | 'workshop' | 'market' | 'research' | 'kitchen';
 export type BaitId = 'crumb' | 'shrimp' | 'lure' | 'glow';
+export type RecipeId = 'caldeirada' | 'moqueca' | 'risoto' | 'banquete';
+export type ResearchId = 'acustica' | 'conservacao' | 'culinaria' | 'simbiose' | 'pressao';
+export type ControlAction =
+  | 'rod'
+  | 'interact'
+  | 'port'
+  | 'weapon'
+  | 'dodge'
+  | 'lure'
+  | 'forward'
+  | 'back'
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'sprint'
+  | 'pause';
 
 export interface DiveInput {
   yaw?: number;
@@ -31,6 +50,10 @@ export interface Settings {
   masterVolume: number;
   mouseSensitivity: number;
   reducedMotion: boolean;
+  highContrast: boolean;
+  largeText: boolean;
+  subtitles: boolean;
+  bindings: Record<ControlAction, string>;
 }
 
 export interface CatchRecord {
@@ -79,6 +102,25 @@ export interface PredatorEntity {
   health: number;
 }
 
+export interface BossEntity {
+  id: number;
+  bossId: BossId;
+  position: Vec3;
+  home: Vec3;
+  velocity: Vec3;
+  yaw: number;
+  phase: BossPhase;
+  timer: number;
+  health: number;
+  maxHealth: number;
+  enraged: boolean;
+}
+
+export interface BossRecord {
+  defeated: number;
+  bestTime: number | null;
+}
+
 export interface PlayerState {
   position: Vec3;
   velocity: Vec3;
@@ -118,8 +160,10 @@ export interface ExpeditionState {
   player: PlayerState;
   fish: FishEntity[];
   predators: PredatorEntity[];
+  bosses: BossEntity[];
   haul: CatchRecord[];
   rod: RodState;
+  meal: RecipeId | null;
   deepVisited: boolean;
   distraction: { position: Vec3; time: number } | null;
 }
@@ -142,8 +186,13 @@ export interface GameState {
   facilities: Record<FacilityId, number>;
   inventory: CatchRecord[];
   aquarium: CatchRecord[];
+  aquariumCare: number;
+  dishes: Record<RecipeId, number>;
+  meal: RecipeId | null;
   catalog: Record<string, CatalogEntry>;
   orders: Record<string, OrderProgress>;
+  research: Record<ResearchId, boolean>;
+  bosses: Record<BossId, BossRecord>;
   sightings: Record<string, number>;
   expedition: ExpeditionState | null;
   settings: Settings;
@@ -185,6 +234,9 @@ export type GameEvent = {
     | 'sale'
     | 'order'
     | 'unlock'
+    | 'cook'
+    | 'research'
+    | 'boss'
     | 'notice';
   message?: string;
   position?: Vec3;
@@ -192,6 +244,7 @@ export type GameEvent = {
   weapon?: Weapon;
   record?: CatchRecord;
   predator?: PredatorKind;
+  boss?: BossId;
   amount?: number;
 };
 
