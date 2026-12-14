@@ -5,7 +5,7 @@ const tunes: Partial<Record<GameEvent['type'] | 'ui', number[]>> = {
   bite: [820, 1220, 820],
   hook: [500, 955],
   catch: [523, 659, 784, 1047],
-  shot: [196, 92],
+
   damage: [145, 70],
   miss: [241, 162],
   lost: [390, 270, 192],
@@ -26,6 +26,7 @@ export class Sound {
   private ctx?: AudioContext;
   private master?: GainNode;
   private filter?: BiquadFilterNode;
+  private water?: AudioBuffer;
   private next = 0;
   private wet = false;
   unlock(volume: number) {
@@ -37,6 +38,7 @@ export class Sound {
       const data = buffer.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       const noise = c.createBufferSource();
+      this.water = buffer;
       noise.buffer = buffer;
       noise.loop = true;
       const filter = (this.filter = c.createBiquadFilter());
@@ -74,9 +76,32 @@ export class Sound {
     src.start(t);
     src.stop(t + decay + 0.01);
   }
-  play(type: GameEvent['type'] | 'ui') {
+  play(type: GameEvent['type'] | 'ui', tool?: GameEvent['weapon'] | 'rod') {
+    const c = this.ctx;
+    if (type === 'shot' && c && this.master && this.water) {
+      const net = tool === 'net',
+        t = c.currentTime,
+        duration = net ? 0.47 : 0.19;
+      const src = c.createBufferSource(),
+        band = c.createBiquadFilter(),
+        env = c.createGain();
+      src.buffer = this.water;
+      band.type = 'bandpass';
+      band.frequency.setValueAtTime(net ? 370 : 2400, t);
+      band.frequency.exponentialRampToValueAtTime(net ? 1360 : 310, t + duration);
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.exponentialRampToValueAtTime(0.24, t + (net ? 0.13 : 0.018));
+      env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+      src.connect(band).connect(env).connect(this.master);
+      src.start(t);
+      src.stop(t + duration);
+      this.note(net ? 156 : 430, 0, 0.1, net ? 0.34 : 0.17, net ? 288 : 94);
+      this.note(net ? 320 : 760, net ? 0.37 : 0.17, 0.062, 0.15, net ? 170 : 1050);
+      return;
+    }
+    const impact = type === 'catch' ? (tool === 'net' ? 0.39 : tool === 'harpoon' ? 0.18 : 0) : 0;
     tunes[type]?.forEach((f, i) =>
-      this.note(f, i * 0.084, type === 'ui' ? 0.048 : 0.14, type === 'ui' ? 0.13 : 0.44),
+      this.note(f, impact + i * 0.084, type === 'ui' ? 0.048 : 0.14, type === 'ui' ? 0.13 : 0.44),
     );
   }
   tick(wet: boolean) {
@@ -88,7 +113,8 @@ export class Sound {
     }
     if (wet && c.currentTime > this.next) {
       this.next = c.currentTime + 2.2 + Math.random();
-      for (let i = 0; i < 4; i++) this.note(320 + Math.random() * 190, i * 0.124, 0.025, 0.146, 820);
+      for (let i = 0; i < 4; i++)
+        this.note(320 + Math.random() * 190, i * 0.124, 0.025, 0.146, 820);
     }
   }
 }

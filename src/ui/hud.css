@@ -251,6 +251,19 @@ kbd {
 #signal {
   color: var(--amber);
 }
+#crosshair::before {
+  content: '';
+  position:absolute;
+  inset:-8px;
+  background:conic-gradient(#ffda88 var(--charge,1turn),#00192f66 0);
+  border-radius:50%;
+  mask:radial-gradient(closest-side,transparent 77%,black 82%);
+}
+#crosshair[data-tool="net"]::before {
+  inset:-12px;
+  background:conic-gradient(#7dffe7 var(--charge,1turn),#00192f66 0);
+  mask:radial-gradient(closest-side,transparent 82%,black 87%);
+}
 #crosshair {
   left: 50%;
   top: 50%;

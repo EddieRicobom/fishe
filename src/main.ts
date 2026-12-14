@@ -206,8 +206,10 @@ function events() {
       tripProgress = undefined;
     }
   }
+  let capturePlayed = false;
   for (const event of queue) {
-    audio.play(event.type);
+    if (event.type !== 'catch' || !capturePlayed) audio.play(event.type, event.weapon ?? event.record?.method);
+    if (event.type === 'catch') capturePlayed = true;
     world?.event(event);
     pushCaption(event);
   }

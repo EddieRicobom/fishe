@@ -1,3 +1,4 @@
+import { GearCast } from './cast';
 import { tide } from './strata';
 import * as T from 'three';
 import { BOSSES } from '../data/bosses';
@@ -114,20 +115,7 @@ export class World {
   private drifts = new Drifts();
   private school = makeSchool();
   private pool = new FishPool();
-  private ray = new T.Line(
-    new T.BufferGeometry().setFromPoints([vec(), vec()]),
-    new T.LineBasicMaterial({ color: 0xaffff0 }),
-  );
-  private net = new T.Mesh(
-    new T.IcosahedronGeometry(1, 1),
-    new T.MeshBasicMaterial({
-      color: 0x8affed,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.6,
-    }),
-  );
-  private shot = 0;
+  private cast = new GearCast();
   private t = 0;
   private mode = '';
   private mobile = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
@@ -193,11 +181,8 @@ export class World {
       this.drifts.root,
       this.school.object,
       this.pool.root,
-      this.net,
-      this.ray,
+      this.cast.root,
     );
-    this.ray.frustumCulled = false;
-    this.ray.visible = this.net.visible = false;
   }
   private adapt(requested: Quality, dt: number) {
     if (this.requested !== requested) {
@@ -243,18 +228,23 @@ export class World {
   }
   event(e: GameEvent) {
     if (e.type === 'damage') this.look.uniforms.damage.value = 1;
-    if (e.type === 'catch') this.look.uniforms.flash.value = 0.9;
-    if (e.position && ['damage', 'repel', 'dodge', 'distract', 'catch'].includes(e.type))
+    if (e.type === 'catch' && e.record?.method === 'rod') this.look.uniforms.flash.value = 0.9;
+    if (e.type === 'shot' && e.target && e.weapon) this.cast.start(e.weapon, e.target);
+    if (
+      e.type === 'catch' &&
+      e.record &&
+      e.position &&
+      e.record.method !== 'rod' &&
+      this.cast.root.visible
+    ) {
+      const id = e.record.speciesId;
+      const length = SPECIES[id]?.size[1];
+      const size = length
+        ? Math.min(2.88, 0.66 + length * 0.009)
+        : (BOSSES[id as keyof typeof BOSSES]?.scale ?? (id === 'shark' ? 3.42 : 2.81));
+      this.cast.landed.push({ id, from: vec().copy(e.position), size });
+    } else if (e.position && ['damage', 'repel', 'dodge', 'distract', 'catch'].includes(e.type))
       this.drifts.burst(e.position, 30);
-    if (e.type === 'shot' && e.target) {
-      const a = this.diver.root.localToWorld(vec(0.33, -0.1, -0.66));
-      this.ray.geometry.setFromPoints([a, vec().copy(e.target)]);
-      this.net.position.copy(e.target);
-      this.net.visible = e.weapon === 'net';
-      this.ray.visible = true;
-      this.shot = 0.32;
-      this.drifts.burst(e.target, 20);
-    }
   }
   screen(p: Vec3) {
     const v = vec().copy(p).project(this.camera);
@@ -322,7 +312,7 @@ export class World {
         this.pool.clear();
         this.scene.add(this.pool.root);
       }
-      this.shot = 0;
+      this.cast.reset();
       this.mode = mode;
       this.shadowDirty = true;
     }
@@ -349,10 +339,7 @@ export class World {
     fx.damage.value = Math.max(0, fx.damage.value - dt * 1.9);
     fx.flash.value = Math.max(0, fx.flash.value - dt * 3);
     fx.dive.value = Math.max(0, fx.dive.value - dt * 1.65);
-    this.shot -= dt;
-    if (this.shot <= 0) {
-      this.net.visible = this.ray.visible = false;
-    } else this.net.scale.setScalar((0.34 - this.shot) * 4);
+
     tide(t);
     const forest = T.MathUtils.smoothstep(depth, 40, 49),
       thermal = T.MathUtils.smoothstep(depth, 59, 67),
@@ -408,7 +395,21 @@ export class World {
     this.pool.begin();
     updateFishTime(t);
     if (dive && p && exp) {
-      this.diver.update(p, dt, stats.lamp);
+      this.diver.update(p, dt, stats.lamp, calm ? 0 : this.cast.reach);
+      if (this.cast.tick(dt, this.diver, this.drifts, calm) && !calm) fx.flash.value = 0.62;
+      const u = this.cast.progress;
+      for (const [index, catching] of this.cast.landed.entries()) {
+        const fish = this.pool.get(catching.id);
+        const gather = T.MathUtils.smoothstep(u, 0.24, 0.57);
+        fish.position.copy(catching.from).lerp(this.cast.head.position, calm ? 0 : gather);
+        if (!calm && index) fish.position.y += (index === 1 ? 0.36 : -0.36) * gather;
+        fish.rotation.set(0, p.yaw, calm ? 0 : 0.16 * Math.sin(u * 13));
+        fish.scale.setScalar(
+          T.MathUtils.lerp(catching.size, Math.min(1.24, catching.size), gather) *
+            (1 - T.MathUtils.smoothstep(u, 0.62, 0.97)),
+        );
+        fish.children.forEach((child) => (child.visible = true));
+      }
       const dir = this.tmpDir.set(
         -Math.sin(p.yaw) * Math.cos(p.pitch),
         Math.sin(p.pitch),
@@ -459,8 +460,7 @@ export class World {
       for (const f of exp.bosses) {
         if (f.phase === 'defeated') continue;
         const definition = BOSSES[f.bossId];
-        const pulse =
-          f.enraged && !calm ? 1 + Math.sin(this.t * 8) * 0.035 : 1;
+        const pulse = f.enraged && !calm ? 1 + Math.sin(this.t * 8) * 0.035 : 1;
         this.present(f, definition.id, definition.scale, p.position, pulse);
       }
       if (exp.distraction) this.drifts.burst(exp.distraction.position, 2);

@@ -113,7 +113,10 @@ class Assembly {
       delta.clone().normalize(),
     );
     const geometry = new T.CylinderGeometry(farRadius, nearRadius, delta.length(), sides);
-    return this.add(geometry.applyQuaternion(rotation).translate(center.x, center.y, center.z), surface);
+    return this.add(
+      geometry.applyQuaternion(rotation).translate(center.x, center.y, center.z),
+      surface,
+    );
   }
 
   tube(surface: Surface, points: XYZ[], radius: number, segments = 20): this {
@@ -123,7 +126,13 @@ class Assembly {
     );
   }
 
-  loop(surface: Surface, center: XYZ, radius: number, section: number, rotation: XYZ = [0, 0, 0]): this {
+  loop(
+    surface: Surface,
+    center: XYZ,
+    radius: number,
+    section: number,
+    rotation: XYZ = [0, 0, 0],
+  ): this {
     const geometry = new T.TorusGeometry(radius, section, 8, 28);
     geometry.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(...rotation)));
     return this.add(geometry.translate(...center), surface);
@@ -254,12 +263,21 @@ function loft(
     profileAt(profile, T.MathUtils.lerp(...ends, i / 30)),
   );
   build.add(
-    grid(36, 30, (u, t) => pointOn(slices[Math.round(t * 30)], T.MathUtils.lerp(...angles, u), offset)),
+    grid(36, 30, (u, t) =>
+      pointOn(slices[Math.round(t * 30)], T.MathUtils.lerp(...angles, u), offset),
+    ),
     surface,
   );
 }
 
-function seam(build: Assembly, profile: Ring[], from: number, to: number, angle: number, twist = 0) {
+function seam(
+  build: Assembly,
+  profile: Ring[],
+  from: number,
+  to: number,
+  angle: number,
+  twist = 0,
+) {
   const points = Array.from({ length: 12 }, (_, i) =>
     pointOn(
       profileAt(profile, T.MathUtils.lerp(from, to, i / 11)),
@@ -641,7 +659,11 @@ function bladePoint(u: number, t: number, top: boolean, offset = 0): XYZ {
     Math.pow(t, 7) *
       (0.028 * Math.pow(Math.abs(lateral), 5) + 0.014 * (1 - Math.min(1, Math.abs(lateral) * 3.8)));
   const y =
-    -0.027 - t * 0.026 + Math.abs(lateral) ** 2 * 0.015 + (top ? 0.009 * (1 - t * 0.8) : 0) + offset;
+    -0.027 -
+    t * 0.026 +
+    Math.abs(lateral) ** 2 * 0.015 +
+    (top ? 0.009 * (1 - t * 0.8) : 0) +
+    offset;
   return [lateral * width, y, z];
 }
 
@@ -716,7 +738,9 @@ function createFin() {
   for (let rib = 1; rib < 4; rib++) {
     blade.tube(
       elastomer,
-      Array.from({ length: 8 }, (_, i) => bladePoint(0.37 + (i / 7) * 0.26, rib * 0.084, true, 0.001)),
+      Array.from({ length: 8 }, (_, i) =>
+        bladePoint(0.37 + (i / 7) * 0.26, rib * 0.084, true, 0.001),
+      ),
       0.0039,
       9,
     );
@@ -833,7 +857,10 @@ export class Diver {
     this.lamp.target.position.set(0.06, -0.12, -9);
   }
 
-  update(player: PlayerState, dt: number, range: number) {
+  hand(out: T.Vector3) {
+    return this.arms[1].wrist.localToWorld(out.set(0, 0, 0.075));
+  }
+  update(player: PlayerState, dt: number, range: number, reach = 0) {
     const { velocity, pitch, yaw } = player;
     const dtBlend = 1 - Math.exp(-5 * dt);
     const effort = T.MathUtils.clamp(Math.hypot(velocity.x, velocity.y, velocity.z) / 4.8, 0, 1);
@@ -878,6 +905,11 @@ export class Diver {
         side * -0.23,
         side * -0.11,
       );
+      if (side === 1) {
+        shoulder.rotation.x += 0.63 * reach;
+        elbow.rotation.x -= 0.94 * reach;
+        shoulder.rotation.y -= 0.25 * reach;
+      }
       wrist.rotation.set(0.16 + kick * 0.068, side * 0.09, 0.06 * kick);
     }
   }

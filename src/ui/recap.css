@@ -20,7 +20,10 @@
   align-items: center;
   gap: 9px;
 }
-.hub .expedition-recap-close {
+.hub .expedition-recap .expedition-recap-close {
+  color: var(--cream);
+  background: #ffffff18;
+  border: 1px solid #cde9e86b;
   flex: none;
   margin-left: auto;
   width: 44px;

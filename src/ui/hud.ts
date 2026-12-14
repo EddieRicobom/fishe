@@ -126,6 +126,12 @@ export function updateHud(game: Game, world: World) {
     t[p.weapon] + ' · ' + (p.weapon === 'harpoon' ? stats.harpoonRange : stats.netRange) + ' m',
   );
   set('reload', ready(p.cooldown));
+  const reticle = el('crosshair');
+  if (reticle.dataset.tool !== p.weapon) reticle.dataset.tool = p.weapon;
+  reticle.style.setProperty(
+    '--charge',
+    Math.max(0, 1 - p.cooldown / (p.weapon === 'net' ? 1.65 : 1.03)) + 'turn',
+  );
   set('dodge', ready(p.dodgeCooldown));
   set('lure', ready(p.distractionCooldown));
   if (touchMode()) {
