@@ -213,6 +213,12 @@ export class Drifts {
         vertexShader: `uniform float t; void main(){
      vec3 p=position;
      p.y=mod(p.y+t*${rain ? '-11.' : '.18'},${rain ? '23.' : '39.'})-${rain ? '11.5' : '19.5'};
+     ${
+       rain
+         ? ''
+         : `p.x+=sin(t*.37+p.z*.62)*.63;
+     p.z+=cos(t*.21+p.y*.53)*.41;`
+     }
      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
      gl_PointSize=clamp(${rain ? '76.' : '15.'}/-mv.z,1.,${rain ? '25.' : '4.'});}`,
         fragmentShader: `void main(){vec2 uv=gl_PointCoord-.5;${rain ? 'uv.x=uv.x*9.+uv.y;' : ''}
@@ -223,13 +229,28 @@ export class Drifts {
     this.rain = cloud(true);
     this.motes = cloud(false);
     const g = new T.BufferGeometry().setAttribute('position', this.pos);
+    g.setAttribute(
+      'radius',
+      new T.Float32BufferAttribute(
+        Array.from({ length: 160 }, () => 0.42 + rand() ** 2 * 1.26),
+        1,
+      ),
+    );
     this.bubbles = new T.Points(
       g,
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        vertexShader: `void main(){vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;gl_PointSize=clamp(28./-mv.z,1.,24.);}`,
-        fragmentShader: `void main(){vec2 p=gl_PointCoord-.5;float l=length(p);gl_FragColor=vec4(.65,1.,1.,(1.-smoothstep(.01,.09,abs(l-.38)))*.53+(1.-smoothstep(.03,.12,length(p+.21))));}`,
+        vertexShader: `attribute float radius;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
+         gl_PointSize=clamp(31.*radius/max(.1,-mv.z),1.,28.);}`,
+        fragmentShader: `void main(){
+          vec2 p=(gl_PointCoord-.5)*vec2(2.,2.14);
+          float r=length(p);
+          float rim=smoothstep(.44,.94,r)*(1.-smoothstep(.88,1.,r));
+          float glint=1.-smoothstep(.03,.26,length(p+vec2(.32,.47)));
+          vec3 water=mix(vec3(.14,.61,.75),vec3(.9,1.,1.),.5-.5*p.y);
+          gl_FragColor=vec4(water+glint,.58*rim+.86*glint+.08*(1.-smoothstep(.5,.95,r)));
+        }`,
       }),
     );
     this.bubbles.frustumCulled = false;
@@ -270,7 +291,7 @@ export class Drifts {
     if (!diver.root.visible) return;
     this.timer -= dt;
     if (this.timer < 0) {
-      this.timer = 0.14;
+      this.timer = 0.18 + 0.38 * Math.max(0, Math.sin(t * 2.1));
       this.burst(diver.root.localToWorld(vec(-0.155, 0.15, -0.61)), 3);
     }
     for (let i = 0; i < 160; i++) {
@@ -278,7 +299,8 @@ export class Drifts {
       if (this.lives[i] <= 0 || this.pos.getY(i) > -0.06) this.pos.setY(i, -500);
       else {
         this.pos.setY(i, this.pos.getY(i) + dt * (0.74 + (i % 7) * 0.09));
-        this.pos.setX(i, this.pos.getX(i) + Math.sin(t * 3 + i) * dt * 0.17);
+        this.pos.setX(i, this.pos.getX(i) + (Math.sin(t * 3 + i) * 0.17 + 0.09) * dt);
+        this.pos.setZ(i, this.pos.getZ(i) + Math.cos(t * 2 + i) * dt * 0.11);
       }
     }
     this.pos.needsUpdate = true;

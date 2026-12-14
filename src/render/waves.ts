@@ -45,18 +45,22 @@ export function waterLevel(x: number, z: number, seconds: number, rain: number) 
 }
 
 export const waveShader = `
-void wave(vec2 sampleAt, inout vec3 p,inout vec2 slope,vec2 dir,float k,float amplitude,float omega,float phase){
+void wave(vec2 sampleAt,inout vec3 p,inout vec2 slope,inout vec2 squeeze,vec2 dir,float k,float amplitude,float omega,float phase){
  float a=k*dot(dir,sampleAt)-omega*time+phase;
  float h=amplitude*(1.+rain*${stormGain});
+ float elevation=h*sin(a);
  float horizontal=h*cos(a);
- p.y+=h*sin(a);
+ p.y+=elevation;
  p.xz+=dir*horizontal*${chop};
  slope+=dir*k*horizontal;
+ // The trace of horizontal deformation at the crest and on its trailing face.
+ squeeze+=k*${chop}*vec2(elevation,.72*elevation+.69*horizontal);
 }
-void displace(inout vec3 p,out vec2 slope){
+void displace(inout vec3 p,out vec2 slope,out vec2 squeeze){
  vec2 origin=p.xz;
  slope=vec2(0.);
- ${spectrum.map((w) => `wave(origin,p,slope,vec2(${w.x},${w.z}),${w.k},${w.amplitude},${w.omega},${w.phase});`).join('\n')}
+ squeeze=vec2(0.);
+ ${spectrum.map((w) => `wave(origin,p,slope,squeeze,vec2(${w.x},${w.z}),${w.k},${w.amplitude},${w.omega},${w.phase});`).join('\n')}
 }
 `;
 
