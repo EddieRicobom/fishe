@@ -6,6 +6,7 @@ export default defineConfig({
   expect: { timeout: 45_000 },
   workers: 1,
   use: {
+    screenshot: process.env.GITHUB_ACTIONS === 'true' ? 'only-on-failure' : 'off',
     baseURL: 'http://127.0.0.1:4178/fishe/',
     launchOptions: { args: ['--enable-unsafe-swiftshader'] },
   },

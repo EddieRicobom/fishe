@@ -7,6 +7,9 @@ for (const [width, height] of [
   test(`inicia, captura, pausa, salva e restaura em ${width}×${height}`, async ({ page }, info) => {
     const errors: string[] = [];
     const capture = async (name: string) => {
+      // Full-resolution readback can stall SwiftShader on hosted runners.
+      // Keep the local gallery and let Playwright capture CI failures instead.
+      if (process.env.GITHUB_ACTIONS === 'true') return;
       // Chromium may still be replacing the compositor surface after a viewport change.
       await expect(async () => {
         await page.screenshot({ path: info.outputPath(name + '.jpg'), quality: 88, timeout: 25000 });
