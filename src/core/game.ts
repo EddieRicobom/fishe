@@ -1,4 +1,12 @@
-import { giantOf, isGiant, guideText, opportunity, type Specimen } from '../data/big-catches';
+import {
+  rodPredators,
+  rodPredator,
+  giantOf,
+  isGiant,
+  guideText,
+  opportunity,
+  type Specimen,
+} from '../data/big-catches';
 import { BOSSES } from '../data/bosses';
 import { makeBosses, updateBosses } from './boss';
 import {
@@ -210,7 +218,10 @@ export class Game {
     const expedition = this.state.expedition;
     if (!expedition || this.state.scene !== 'boat') return fail(text.diveRequiresBoat);
     const attributes = this.stats();
-    if (expedition.predators.length === 0 && !expedition.haul.some(isGiant)) {
+    if (
+      expedition.predators.length === 0 &&
+      !expedition.haul.some((f) => f.method === 'net' && isGiant(f))
+    ) {
       expedition.fish = createFish(this.state, expedition, attributes.maxDepth);
       expedition.predators = makePredators(attributes.maxDepth);
       // A final net opens a second encounter for previously defeated, uncollected bosses.
@@ -257,6 +268,18 @@ export class Game {
     return this.changeScene('hub', text.returned);
   }
 
+  cycleRodTarget(): ActionResult {
+    const exp = this.state.expedition;
+    if (!exp || this.state.scene !== 'boat') return fail(text.rodRequiresBoat);
+    if (!['idle', 'lost', 'landed'].includes(exp.rod.phase)) return fail(text.lineOut);
+    if (exp.haul.some(isGiant)) return fail(guideText.occupied);
+    const next = rodPredators.findIndex((g) => g.id === exp.rod.targetId) + 1;
+    const target = rodPredators[next];
+    exp.rod.targetId = target && target.tier <= this.state.equipment.rod ? target.id : undefined;
+    this.save();
+    return ok(exp.rod.targetId ? target.name : 'Pesca costeira');
+  }
+
   rodAction(): ActionResult {
     const expedition = this.state.expedition;
     if (!expedition || this.state.scene !== 'boat') return fail(text.rodRequiresBoat);
@@ -266,17 +289,24 @@ export class Game {
       return this.report('hook', text.hooked);
     }
     if (rod.phase === 'waiting' || rod.phase === 'reeling') return ok(text.lineOut);
+    const target = rodPredator(rod.targetId);
+    if (target && this.state.equipment.rod < target.tier) return fail('Melhore a vara na Oficina.');
+    if (target && expedition.haul.some(isGiant)) return fail(guideText.occupied);
     const rng = this.random(expedition, 3511);
     const eligible = species.filter(
       (fish) => fish.biome === 0 && fish.depth[0] <= 8 && fish.rarity <= 2,
     );
     const fish =
-      weightedSpecies(eligible, expedition, this.state.sightings, rng) ?? SPECIES.sardinha;
+      target ??
+      weightedSpecies(eligible, expedition, this.state.sightings, rng) ??
+      SPECIES.sardinha;
     expedition.rod = {
       ...newRod(),
       phase: 'waiting',
       timer: rng.range(2.1, 4.2),
       speciesId: fish.id,
+      targetId: target?.id,
+      sizeFactor: rng.next(),
     };
     return this.report('cast', text.cast);
   }
@@ -511,11 +541,34 @@ export class Game {
       expedition.fish.push(...createFish(this.state, expedition, expedition.depthLimit, true));
     }
     if (this.state.scene === 'boat') {
-      if (rodTick(expedition, dt, Boolean(input.reel), this.emit) === 'landed') {
-        const data = SPECIES[expedition.rod.speciesId ?? 'sardinha'];
-        const record = this.capture(data, 'rod', data.depth[0]);
+      if (
+        rodTick(expedition, dt, Boolean(input.reel), this.emit, this.state.equipment.rod) ===
+        'landed'
+      ) {
+        const rod = expedition.rod;
+        const predator = rodPredator(rod.speciesId);
+        if (
+          predator &&
+          (this.state.equipment.rod < predator.tier || expedition.haul.some(isGiant))
+        ) {
+          lose(
+            rod,
+            this.emit,
+            expedition.haul.some(isGiant) ? guideText.occupied : 'Melhore a vara na Oficina.',
+          );
+          return;
+        }
+        const regular = SPECIES[rod.speciesId ?? 'sardinha'] ?? SPECIES.sardinha;
+        const record = this.capture(
+          predator ?? regular,
+          'rod',
+          predator ? 0 : regular.depth[0],
+          undefined,
+          0,
+          !!predator,
+        );
         if (record) {
-          Object.assign(expedition.rod, { phase: 'landed', result: record });
+          Object.assign(expedition.rod, { phase: 'landed', result: record, targetId: undefined });
           this.save();
         } else lose(expedition.rod, this.emit, text.rodFull);
       }
@@ -599,8 +652,8 @@ export class Game {
   ): CatchRecord | null {
     const expedition = this.state.expedition;
     if (!expedition) return null;
-    const rng = this.random(expedition, salt);
-    const scaleFactor = rng.next();
+    const scaleFactor =
+      method === 'rod' ? (expedition.rod.sizeFactor ?? 0.5) : this.random(expedition, salt).next();
     const weight =
       Math.round((data.weight[0] + (data.weight[1] - data.weight[0]) * scaleFactor) * 100) / 100;
     const attributes = this.stats();

@@ -81,6 +81,12 @@ export const EQUIPMENT: Record<EquipmentId, EquipmentDefinition> = {
     tiers: HARPOON_RANGE.map(meters) as unknown as EquipmentDefinition['tiers'],
     costs: [86, 160, 310, 600],
   },
+  rod: {
+    name: 'Vara',
+    description: 'Melhora o freio e o controle da tensão. No barco, troque o alvo antes de lançar.',
+    tiers: ['Pesca costeira', 'Moreia', 'Barracuda', 'Tubarão', 'Freio oceânico · mais controle'],
+    costs: [80, 180, 370, 680],
+  },
   net: {
     name: 'Rede',
     description:

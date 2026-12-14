@@ -14,7 +14,7 @@ export type PredatorKind = 'territorial' | 'ambush' | 'stalker';
 export type PredatorPhase = 'patrol' | 'detect' | 'windup' | 'chase' | 'bite' | 'retreat';
 export type BossId = 'manta-sombria' | 'serpente-fumegante' | 'leviata-abissal';
 export type BossPhase = 'patrol' | 'circle' | 'windup' | 'charge' | 'recover' | 'retreat' | 'defeated';
-export type EquipmentId = 'tank' | 'fins' | 'harpoon' | 'net' | 'lamp' | 'bag';
+export type EquipmentId = 'tank' | 'fins' | 'harpoon' | 'net' | 'rod' | 'lamp' | 'bag';
 export type FacilityId = 'aquarium' | 'workshop' | 'market' | 'research' | 'kitchen';
 export type BaitId = 'crumb' | 'shrimp' | 'lure' | 'glow';
 export type RecipeId = 'caldeirada' | 'moqueca' | 'risoto' | 'banquete';
@@ -139,6 +139,9 @@ export interface PlayerState {
 
 export type RodPhase = 'idle' | 'waiting' | 'bite' | 'reeling' | 'landed' | 'lost';
 export interface RodState {
+  sizeFactor?: number;
+  targetId?: string;
+  slackTime?: number;
   phase: RodPhase;
   timer: number;
   tension: number;

@@ -95,6 +95,7 @@ export const text = {
   rodBite: 'Mordeu! Fisque agora.',
   rodBaitStolen: 'O peixe levou a isca. Lance novamente!',
   rodLineBroken: 'A linha arrebentou. Solte o botão quando a tensão subir!',
+  rodTimeout: 'O peixe se soltou. Mire na faixa dourada para recolher mais rápido.',
   rodSlack: 'A linha perdeu tensão e o peixe escapou.',
   shark: 'Tubarão-de-crista',
   eel: 'Moreia-da-fenda',

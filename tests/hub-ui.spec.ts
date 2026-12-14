@@ -30,7 +30,7 @@ function richSave(): GameState {
   state.coins = 3000;
   state.xp = 320;
   state.trip = 5;
-  state.equipment = { tank: 4, fins: 4, harpoon: 3, net: 3, lamp: 4, bag: 4 };
+  state.equipment = { tank: 4, fins: 4, harpoon: 3, net: 3, rod: 3, lamp: 4, bag: 4 };
   state.facilities = { aquarium: 2, kitchen: 3, workshop: 1, market: 1, research: 1 };
   state.aquariumCare = 0;
   const sardinha = species.find((fish) => fish.id === 'sardinha')!;
@@ -135,5 +135,15 @@ test('cozinha, serve, pesquisa, alimenta o aquário e revisa as abas da estaçã
   await shot('guia-gigantes');
   await page.locator('[data-action="seeNet"]').click();
   await expect(page.locator('[data-id="net"]')).toBeVisible();
+  await expect(page.locator('[data-id="rod"]')).toBeVisible();
+  await page.locator('[data-action="start"]').click();
+  const target = page.locator('#rodTarget');
+  await expect(target).toContainText('Costa');
+  await target.click();
+  await expect(target).toContainText('Moreia');
+  await target.click();
+  await expect(target).toContainText('Barracuda');
+  await target.click();
+  await expect(target).toContainText('Costa');
   expect(errors).toEqual([]);
 });

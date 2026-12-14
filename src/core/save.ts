@@ -29,7 +29,7 @@ import type {
 import { KELP_DEPTH, clamp } from './world';
 
 export const SAVE_KEY = 'mare-rara-save';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const bossIds = Object.keys(BOSSES) as BossId[];
 
@@ -130,6 +130,7 @@ export function decodeSave(raw: string): GameState | null {
       (data.version !== 0 &&
         data.version !== 1 &&
         data.version !== 2 &&
+        data.version !== 3 &&
         data.version !== SAVE_VERSION) ||
       typeof data.seed !== 'number'
     )
@@ -275,6 +276,10 @@ export function decodeSave(raw: string): GameState | null {
     }
 
     const expedition = savedExpedition as unknown as ExpeditionState;
+    // Saves through v3 did not sample the size until the fish was landed.
+    const rod = expedition.rod;
+    rod.sizeFactor = clamp(finiteNumber(rod.sizeFactor, 0.5), 0, 1);
+    rod.slackTime = clamp(finiteNumber(rod.slackTime, 0), 0, 1);
     expedition.diveClock ??= 0;
     expedition.bosses = Array.isArray(expedition.bosses)
       ? expedition.bosses.filter(

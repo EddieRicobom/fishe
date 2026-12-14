@@ -55,6 +55,8 @@ export const giants: Giant[] = [
     value: b.reward.coins + 460,
   })),
 ];
+export const rodPredators = Object.values(predators);
+export const rodPredator = (id?: string | null) => rodPredators.find((g) => g.id === id);
 const lookup = new Map(giants.map((g) => [g.id, g]));
 export const giantOf = (animal: PredatorEntity | BossEntity) =>
   'kind' in animal ? predators[animal.kind] : lookup.get(animal.bossId)!;
@@ -73,5 +75,5 @@ export const guideText = {
   retreat: 'Espere o recuo ou use a isca.',
   recover: 'Espere a recuperação após a investida.',
   instructions:
-    'A rede inclui uma boia de transporte para um gigante por viagem, sem ocupar a bolsa. Espere o recuo do predador ou a recuperação do chefe.',
+    'A vara e a rede compartilham uma boia para um gigante por viagem, sem ocupar a bolsa. No barco, escolha o alvo antes de lançar. No mergulho, use a rede durante o recuo ou a recuperação do chefe.',
 };
