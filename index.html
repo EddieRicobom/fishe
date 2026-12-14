@@ -4,15 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#062434">
+<meta name="description" content="Fishe: jogo de pesca, mergulho e pesquisa marinha em português, com chefes, cozinha, aquário e pesquisa.">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="dark">
 <title>Fishe</title>
 <link rel="icon" href="./src/ui/fishe.png">
 </head>
 <body>
-<canvas id="sea"></canvas>
+<canvas id="sea" aria-hidden="true"></canvas>
 <main id="ui"></main>
 <div id="modal"></div>
-<div id="feedback" role="status"></div>
+<div id="captions" role="log" aria-live="polite" aria-label="Legendas"></div>
+<div id="feedback" role="status" aria-live="polite"></div>
 <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

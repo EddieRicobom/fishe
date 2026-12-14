@@ -14,47 +14,65 @@ import {
 } from 'lucide';
 import { touchMode, touchPad } from './touch';
 import { pt as t } from '../data/pt';
+import { keyName } from '../core/controls';
 import type { Game } from '../core/game';
 import { SPECIES } from '../core/fish';
 import { distance, biomeAt, SEAFLOOR_DEPTH, SHELTERS } from '../core/world';
+import { BOSSES } from '../data/bosses';
 import { BAITS, WEATHER, BIOMES } from '../data/progression';
+import type { ControlAction, Settings } from '../core/types';
 import type { World } from '../render/renderer';
 import { icon, small } from './menu';
 import './hud.css';
 
+const nodes = new Map<string, HTMLElement>();
+let surfaceButton: HTMLButtonElement | null = null;
 const key = (s: string) => `<kbd>${s}</kbd>`;
 const meter = (id: string, name: string, node: IconNode) =>
   `<div class="gauge ${id}">${icon(node)}<span>${name}</span><b id="${id}Num"></b><div class="track"><i id="${id}"></i></div></div>`;
 const hint = (k: string, text: string) => key(k) + text;
-const el = (id: string) => document.getElementById(id)!;
+function el(id: string): HTMLElement {
+  let node = nodes.get(id);
+  if (!node || !node.isConnected) {
+    node = document.getElementById(id)!;
+    if (node) nodes.set(id, node);
+  }
+  return node!;
+}
 function set(id: string, value: string) {
   const node = el(id);
-  if (node.textContent !== value) node.textContent = value;
+  if (node && node.textContent !== value) node.textContent = value;
 }
 function bar(id: string, p: number) {
-  el(id).style.width = p * 100 + '%';
+  const node = el(id);
+  if (node) node.style.width = Math.max(0, Math.min(1, p)) * 100 + '%';
 }
-export function hud(dive: boolean) {
+export function hud(dive: boolean, settings: Settings) {
+  const k = (action: ControlAction) => keyName(settings.bindings[action]);
+  const move = [k('forward'), k('left'), k('back'), k('right')].join('');
   const top = `<div class="hud-row topline"><div class="glass area">${icon(dive ? Waves : Ship)}<div><strong id="area"></strong><div class="subtitle" id="weather"></div></div></div>
  <div class="hud-row"> <div class="glass pill">${icon(Backpack)}<span id="bag"></span></div><div class="glass pill">${icon(Clock3)}<span id="clock"></span></div>${small('pause', t.pause, Pause)}</div></div>`;
   const boat = `<div class="fishing glass">
  <div class="bait">${icon(Fish)}<span id="bait"></span></div>
  <div id="tug" hidden><div class="gauge">${t.tension}<div class="track tension"><i id="safe"></i><b id="needle"></b></div></div>
  <div class="gauge">${t.progress}<div class="track"><i id="progress"></i></div></div></div>
- <p id="rodHint"></p><button id="rod" class="gold" data-act="rod">${icon(FishingRod)}<span id="rodLabel"></span>${key('Espaço')}</button></div>
- <div class="hud-row routes"><button data-act="dive">${icon(Waves)}${hint('E', t.dive)}</button><button data-act="port">${icon(Anchor)}${hint('V', t.port)}</button></div>`;
+ <p id="rodHint"></p><button id="rod" class="gold" data-act="rod">${icon(FishingRod)}<span id="rodLabel"></span>${key(k('rod'))}</button></div>
+ <div class="hud-row routes"><button data-act="dive">${icon(Waves)}${hint(k('interact'), t.dive)}</button><button data-act="port">${icon(Anchor)}${hint(k('port'), t.port)}</button></div>`;
   const swim = `<div class="glass vitals">${meter('air', t.air, Wind)}${meter('hp', t.health, Heart)}${meter('energy', t.stamina, Zap)}</div>
  <div id="crosshair"></div><div id="lock" hidden><span></span></div><div id="shelter" hidden></div><div id="signal" hidden></div>
+ <div id="boss" hidden><div class="boss-head"><strong id="bossName"></strong><span id="bossPhase"></span></div><div class="track boss-track"><i id="bossHp"></i></div></div>
  <div id="threat"></div><div id="instruction"></div>
- <div class="glass kit"><div>${key('Q')}<strong id="weapon"></strong><b id="reload"></b></div><div>${hint('R', t.dodge)}<b id="dodge"></b></div><div>${hint('F', t.lure)}<b id="lure"></b></div></div>
- <div class="glass guide">${hint('WASD', t.move)}${hint('Shift', t.boost)}${hint('Espaço', t.up)}${hint('C', t.down)}${hint('E', t.surface)}</div>`;
+ <div class="glass kit"><div>${key(k('weapon'))}<strong id="weapon"></strong><b id="reload"></b></div><div>${hint(k('dodge'), t.dodge)}<b id="dodge"></b></div><div>${hint(k('lure'), t.lure)}<b id="lure"></b></div></div>
+ <div class="glass guide">${hint(move, t.move)}${hint(k('sprint'), t.boost)}${hint(k('up'), t.up)}${hint(k('down'), t.down)}${hint(k('interact'), t.surface)}</div>`;
   return `<div class="hud ${dive ? 'diving' : ''}" data-testid="hud">${top}${dive ? swim + touchPad() : boat}</div>`;
 }
 export function updateHud(game: Game, world: World) {
   const exp = game.state.expedition!;
   const p = exp.player,
     stats = game.stats(),
-    depth = -p.position.y;
+    depth = -p.position.y,
+    bindings = game.state.settings.bindings;
+  const k = (action: ControlAction) => keyName(bindings[action]);
   const diving = game.state.scene === 'dive';
   set('area', diving ? `${BIOMES[biomeAt(depth)].name} · ${depth.toFixed(1)} m` : t.boat);
   set('weather', WEATHER[exp.weather]);
@@ -92,11 +110,11 @@ export function updateHud(game: Game, world: World) {
   }
   for (const [id, pct] of [
     ['air', p.air / stats.maxAir],
-    ['hp', p.health / 100],
-    ['energy', p.stamina / 100],
+    ['hp', p.health / stats.maxHealth],
+    ['energy', p.stamina / stats.maxStamina],
   ] as const) {
     bar(id, pct);
-    set(id + 'Num', Math.ceil(pct * 100) + '%');
+    set(id + 'Num', Math.ceil(Math.max(0, pct) * 100) + '%');
   }
   const ready = (sec: number) => (sec > 0 ? sec.toFixed(1) + 's' : t.ready);
   set(
@@ -111,9 +129,33 @@ export function updateHud(game: Game, world: World) {
     set('cool', p.cooldown > 0 ? ready(p.cooldown) : '');
     set('evade', p.dodgeCooldown > 0 ? ready(p.dodgeCooldown) : t.dodge);
     set('decoy', p.distractionCooldown > 0 ? ready(p.distractionCooldown) : t.lure);
-    document.querySelector<HTMLButtonElement>('[data-touch="surface"]')!.hidden = depth > 2.4;
+    if (!surfaceButton || !surfaceButton.isConnected)
+      surfaceButton = document.querySelector<HTMLButtonElement>('[data-touch="surface"]');
+    if (surfaceButton) surfaceButton.hidden = depth > 2.4;
+  }
+  const activeBoss = exp.bosses?.find(
+    (boss) => boss.phase !== 'defeated' && boss.phase !== 'patrol' && boss.phase !== 'retreat',
+  );
+  const bossBox = el('boss');
+  if (bossBox) {
+    bossBox.hidden = !activeBoss;
+    if (activeBoss) {
+      const definition = BOSSES[activeBoss.bossId];
+      set('bossName', definition.name);
+      set(
+        'bossPhase',
+        t.bossPhases[activeBoss.phase] + (activeBoss.enraged ? ' · ' + t.bossEnraged : ''),
+      );
+      bar('bossHp', activeBoss.health / activeBoss.maxHealth);
+      bossBox.classList.toggle('enraged', activeBoss.enraged);
+    }
   }
   const threat = exp.predators.find((f) => ['detect', 'windup', 'chase', 'bite'].includes(f.phase));
+  const bossThreat = exp.bosses?.find(
+    (boss) =>
+      (boss.phase === 'windup' || boss.phase === 'charge') &&
+      distance(boss.position, p.position) < 28,
+  );
   const aim = game.target();
   const lock = el('lock');
   lock.hidden = true;
@@ -127,11 +169,14 @@ export function updateHud(game: Game, world: World) {
     const x = (innerWidth * screen.x) / 100;
     const margin = Math.min(120, innerWidth * 0.4);
     label.style.left = `calc(50% + ${Math.max(margin, Math.min(innerWidth - margin, x)) - x}px)`;
+    const aimName =
+      'speciesId' in aim
+        ? SPECIES[aim.speciesId].name
+        : 'bossId' in aim
+          ? BOSSES[aim.bossId].name
+          : t.predators[aim.kind];
     label.textContent =
-      ('speciesId' in aim ? SPECIES[aim.speciesId].name : t.predators[aim.kind]) +
-      ' · ' +
-      distance(p.position, aim.position).toFixed(1) +
-      ' m';
+      aimName + ' · ' + distance(p.position, aim.position).toFixed(1) + ' m';
     lock.classList.toggle('loading', p.cooldown > 0);
   }
   const mark = (id: string, pos?: typeof p.position) => {
@@ -166,16 +211,18 @@ export function updateHud(game: Game, world: World) {
   );
   set(
     'threat',
-    threat
-      ? t.predators[threat.kind] +
+    bossThreat
+      ? t.bossDanger(BOSSES[bossThreat.bossId].name) + (touchMode() ? '' : ` [${k('dodge')}]`)
+      : threat
+        ? t.predators[threat.kind] +
           ' · ' +
           (threat.phase === 'detect' ? t.danger : t.attack) +
-          (touchMode() ? '' : ' [R]')
-      : p.air < stats.maxAir * 0.24
-        ? touchMode()
-          ? 'Pouco ar! Segure a seta para cima.'
-          : t.low
-        : '',
+          (touchMode() ? '' : ` [${k('dodge')}]`)
+        : p.air < stats.maxAir * 0.24
+          ? touchMode()
+            ? 'Pouco ar! Segure a seta para cima.'
+            : t.lowAir(k('up'))
+          : '',
   );
   set(
     'instruction',
@@ -188,7 +235,7 @@ export function updateHud(game: Game, world: World) {
             ? 'Arraste para mirar · Toque no alvo para capturar'
             : t.firstDive
           : !touchMode() && depth <= 2.4
-            ? '[E] ' + t.surface
+            ? `[${k('interact')}] ` + t.surface
             : '',
   );
 }

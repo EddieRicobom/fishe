@@ -1,9 +1,19 @@
 import { tide } from './strata';
 import * as T from 'three';
+import { BOSSES } from '../data/bosses';
 import { terrain, blocksSight } from '../core/terrain';
 import { SPECIES } from '../core/fish';
-import type { GameState, PlayerStats, Vec3, Quality, GameEvent } from '../core/types';
-import { distance, direction, clamp } from '../core/world';
+import type {
+  BossEntity,
+  FishEntity,
+  GameState,
+  PlayerStats,
+  PredatorEntity,
+  Vec3,
+  Quality,
+  GameEvent,
+} from '../core/types';
+import { distance, clamp } from '../core/world';
 import { vec, dispose } from './shapes';
 import { Buoyancy, waterLevel } from './waves';
 import { Ocean, Look } from './ocean';
@@ -14,13 +24,28 @@ import { Diver, reef, Drifts } from './dive';
 import { makeFish, makeSchool, updateFishTime } from './fish';
 
 const forward = vec(1, 0, 0);
+const up = new T.Vector3(0, 1, 0);
 const fogDay = new T.Color(0x025f80),
   fogNight = new T.Color(0x0b345a),
   abyss = new T.Color(0x101745),
   kelp = new T.Color(0x065145),
   vents = new T.Color(0x441e21),
   trench = new T.Color(0x070e2a);
+const shoreFog = new T.Color(0x88bdd4),
+  rainFog = new T.Color(0x567394),
+  sunKelp = new T.Color(0xb6ffd6),
+  sunThermal = new T.Color(0xff8956),
+  sunAbyss = new T.Color(0x659bff),
+  sunDay = new T.Color(0xffedc6),
+  sunDusk = new T.Color(0xff9760),
+  sunUnder = new T.Color(0xfff5da),
+  sunShore = new T.Color(0x92bfff),
+  fillUnder = new T.Color(0xb7f7ff),
+  fillGroundUnder = new T.Color(0x468caf),
+  fillShore = new T.Color(0xfff6f0),
+  fillGroundShore = new T.Color(0x9ababd);
 const tiers = { low: 0, medium: 1, high: 2 };
+type Placed = FishEntity | PredatorEntity | BossEntity;
 class FishPool {
   root = new T.Group();
   private groups = new Map<string, T.Object3D[]>();
@@ -49,8 +74,10 @@ class FishPool {
     return model;
   }
   end() {
-    for (const [id, models] of this.groups) {
-      for (let i = this.counts.get(id) ?? 0; i < models.length; i++) models[i].visible = false;
+    for (const [id, count] of this.counts) {
+      const models = this.groups.get(id);
+      if (!models) continue;
+      for (let i = count; i < models.length; i++) models[i].visible = false;
     }
   }
   clear() {
@@ -109,6 +136,12 @@ export class World {
   private frames = 0;
   private elapsed = 0;
   private size = '';
+  private shadowFrame = 0;
+  private shadowDirty = true;
+  private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private tmpDir = new T.Vector3();
+  private tmpLook = new T.Vector3();
+  private tmpOffset = new T.Vector3();
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({
       canvas,
@@ -171,6 +204,7 @@ export class World {
       this.requested = requested;
       this.level = requested === 'auto' ? (this.mobile ? 0 : 1) : tiers[requested];
       this.elapsed = this.frames = 0;
+      this.shadowDirty = true;
     }
     if (requested === 'auto' && dt > 0) {
       this.frames++;
@@ -187,6 +221,7 @@ export class World {
     const size = [innerWidth, innerHeight, this.level, devicePixelRatio].join('/');
     if (size === this.size) return;
     this.size = size;
+    this.shadowDirty = true;
     const dpr = Math.min(
       devicePixelRatio,
       (this.mobile ? [0.9, 1.18, 1.55] : [0.72, 1, 1.5])[this.level],
@@ -229,6 +264,24 @@ export class World {
       inView: v.z > 0 && v.z < 1 && Math.max(Math.abs(v.x), Math.abs(v.y)) < 0.96,
     };
   }
+  private present(entity: Placed, id: string, scale: number, playerPosition: Vec3, pulse = 1) {
+    const gap = distance(entity.position, playerPosition);
+    if (gap > [19, 26, 32][this.level]) return;
+    this.bounds.center.copy(entity.position);
+    this.bounds.radius = id in BOSSES ? 4.6 : 2.2;
+    if (!this.view.intersectsSphere(this.bounds)) return;
+    const model = this.pool.get(id);
+    model.position.copy(entity.position);
+    model.scale.setScalar(scale * pulse);
+    model.rotation.set(
+      0,
+      entity.yaw + Math.PI / 2,
+      clamp(entity.velocity.y * 0.22, -0.62, 0.62),
+      'YXZ',
+    );
+    if (gap > 12 && this.level < 2) model.children.forEach((child, i) => (child.visible = i < 2));
+    else model.children.forEach((child) => (child.visible = true));
+  }
   frame(state: GameState, stats: PlayerStats, tank: string[] | null, dt: number) {
     this.adapt(state.settings.quality, dt);
     const dive = state.scene === 'dive',
@@ -240,7 +293,8 @@ export class World {
     const fx = this.look.uniforms,
       u = this.ocean.uniforms;
     const t = (this.t += dt),
-      sway = state.settings.reducedMotion ? 0 : 1;
+      calm = state.settings.reducedMotion || this.reducedMotion,
+      sway = calm ? 0 : 1;
     const depth = dive && p ? -p.position.y : 0,
       deep = T.MathUtils.smoothstep(depth, 14, 29);
     const rain = !tank && (exp?.weather ?? state.forecast) === 'rain';
@@ -270,6 +324,7 @@ export class World {
       }
       this.shot = 0;
       this.mode = mode;
+      this.shadowDirty = true;
     }
     this.ocean.sky.visible = this.boat.visible = !under;
     this.line.root.visible = boat;
@@ -309,28 +364,34 @@ export class World {
       .lerp(kelp, forest)
       .lerp(vents, thermal)
       .lerp(trench, midnight);
-    if (!under) this.fog.color.set(0x88bdd4).lerp(new T.Color(0x567394), rain ? 0.7 : 1 - day);
+    if (!under) this.fog.color.copy(shoreFog).lerp(rainFog, rain ? 0.7 : 1 - day);
     this.fog.density = under ? 0.038 + 0.016 * deep : rain ? 0.024 : 0.013;
     this.scene.background = this.fog.color;
     u.waterFog.value.copy(this.fog.color);
-    this.fill.color.set(under ? 0xb7f7ff : 0xfff6f0);
-    this.fill.groundColor.set(under ? 0x468caf : 0x9ababd);
+    this.fill.color.copy(under ? fillUnder : fillShore);
+    this.fill.groundColor.copy(under ? fillGroundUnder : fillGroundShore);
     this.scene.environmentIntensity = under ? 0.135 : 0.18 + 0.47 * day;
-    this.renderer.shadowMap.needsUpdate = true;
+    this.shadowFrame = (this.shadowFrame + 1) % [2, 2, 1][this.level];
+    if (this.shadowDirty || this.shadowFrame === 0) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = false;
+    }
     this.sun.target.position.set(0, 1, 0);
-    if (under) this.sun.target.position.copy(dive && p ? p.position : vec(0, -7, -4));
-    this.sun.position.copy(this.sun.target.position).add(under ? vec(7, 20, -5) : vec(15, 11, 6));
-    this.sun.color.set(under ? 0xfff5da : 0x92bfff);
+    if (under) {
+      if (dive && p) this.sun.target.position.copy(p.position);
+      else this.sun.target.position.set(0, -7, -4);
+    }
+    this.sun.position
+      .copy(this.sun.target.position)
+      .add(under ? this.tmpOffset.set(7, 20, -5) : this.tmpOffset.set(15, 11, 6));
+    this.sun.color.copy(under ? sunUnder : sunShore);
     if (under)
       this.sun.color
         .lerp(kelp, deep * 0.55)
-        .lerp(new T.Color(0xb6ffd6), forest)
-        .lerp(new T.Color(0xff8956), thermal)
-        .lerp(new T.Color(0x659bff), midnight);
-    if (!under)
-      this.sun.color
-        .lerp(new T.Color(0xffedc6), day)
-        .lerp(new T.Color(0xff9760), u.dusk.value * 0.85);
+        .lerp(sunKelp, forest)
+        .lerp(sunThermal, thermal)
+        .lerp(sunAbyss, midnight);
+    if (!under) this.sun.color.lerp(sunDay, day).lerp(sunDusk, u.dusk.value * 0.85);
     this.fill.intensity = under ? 0.58 + forest * 0.68 + fx.light.value * 0.46 : 0.21 + day * 0.53;
     this.sun.intensity = under
       ? 0.63 + fx.light.value * 4.05 + forest * 0.83
@@ -348,16 +409,19 @@ export class World {
     updateFishTime(t);
     if (dive && p && exp) {
       this.diver.update(p, dt, stats.lamp);
-      const dir = vec().copy(direction(p.yaw, p.pitch));
-      cam.position.copy(p.position).addScaledVector(dir, -4.15);
-      cam.position.add(vec(1.27 - 0.64 * portrait, 0.8, 0).applyAxisAngle(vec(0, 1, 0), p.yaw));
-      cam.position.y = clamp(cam.position.y, -100.6, -0.38);
-      cam.lookAt(
-        vec()
-          .copy(p.position)
-          .addScaledVector(dir, 5.2)
-          .add(vec(0, -0.29, 0)),
+      const dir = this.tmpDir.set(
+        -Math.sin(p.yaw) * Math.cos(p.pitch),
+        Math.sin(p.pitch),
+        -Math.cos(p.yaw) * Math.cos(p.pitch),
       );
+      cam.position.copy(p.position).addScaledVector(dir, -4.15);
+      cam.position.add(
+        this.tmpOffset.set(1.27 - 0.64 * portrait, 0.8, 0).applyAxisAngle(up, p.yaw),
+      );
+      cam.position.y = clamp(cam.position.y, -100.6, -0.38);
+      this.tmpLook.copy(p.position).addScaledVector(dir, 5.2);
+      this.tmpLook.y -= 0.29;
+      cam.lookAt(this.tmpLook);
       cam.updateMatrixWorld();
       this.view.setFromProjectionMatrix(
         this.clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
@@ -383,28 +447,21 @@ export class World {
       });
       this.school.object.position.set(-4, deep > 0.5 ? -32 : -4.5, -12);
       if (this.school.object.visible) this.school.update(t, dt);
-      for (const f of [...exp.fish, ...exp.predators]) {
-        const d = distance(f.position, p.position);
-        if (d > [19, 26, 32][this.level]) continue;
-        this.bounds.center.copy(f.position);
-        if (!this.view.intersectsSphere(this.bounds)) continue;
+      for (const f of exp.fish) {
+        const size = SPECIES[f.speciesId]?.size[1];
+        this.present(f, f.speciesId, size ? Math.min(2.88, 0.66 + size * 0.009) : 1.4, p.position);
+      }
+      for (const f of exp.predators) {
         const id =
-          'speciesId' in f
-            ? f.speciesId
-            : f.kind === 'territorial'
-              ? 'shark'
-              : f.kind === 'stalker'
-                ? 'barracuda-ghost'
-                : 'eel';
-        const model = this.pool.get(id);
-        const size = SPECIES[id]?.size[1];
-        model.position.copy(f.position);
-        model.scale.setScalar(
-          size ? Math.min(2.88, 0.66 + size * 0.009) : id === 'shark' ? 3.42 : 2.81,
-        );
-        model.rotation.set(0, f.yaw + Math.PI / 2, clamp(f.velocity.y * 0.22, -0.62, 0.62), 'YXZ');
-        if (d > 12 && this.level < 2) model.children.forEach((child, i) => (child.visible = i < 2));
-        else model.children.forEach((child) => (child.visible = true));
+          f.kind === 'territorial' ? 'shark' : f.kind === 'stalker' ? 'barracuda-ghost' : 'eel';
+        this.present(f, id, id === 'shark' ? 3.42 : 2.81, p.position);
+      }
+      for (const f of exp.bosses) {
+        if (f.phase === 'defeated') continue;
+        const definition = BOSSES[f.bossId];
+        const pulse =
+          f.enraged && !calm ? 1 + Math.sin(this.t * 8) * 0.035 : 1;
+        this.present(f, definition.id, definition.scale, p.position, pulse);
       }
       if (exp.distraction) this.drifts.burst(exp.distraction.position, 2);
     } else if (tank) {
@@ -418,22 +475,22 @@ export class World {
       tank.forEach((id, i) => {
         const m = this.pool.get(id),
           a = t * 0.42 + i * 2.4;
-        const moving = vec(2.6 * Math.cos(a), 0.19 * Math.cos(a), -0.95 * Math.sin(a));
+        this.tmpDir.set(2.6 * Math.cos(a), 0.19 * Math.cos(a), -0.95 * Math.sin(a));
         m.position.set(
           -0.45 + 2.6 * Math.sin(a),
           -6 + ((i % 4) - 1.5) * 0.74 + 0.18 * Math.sin(a),
           -7 + Math.cos(a) - i * 0.17,
         );
-        m.quaternion.setFromUnitVectors(forward, moving.normalize());
+        m.quaternion.setFromUnitVectors(forward, this.tmpDir.normalize());
         m.scale.setScalar(1.42);
       });
     } else if (boat && exp) {
       cam.position.set(5.02 + portrait * 6.8, 2.72 + portrait * 3.35, 7.64 + portrait * 1.8);
-      const focus = vec(3.4 - portrait * 0.28, 1.66 - portrait * 2.23, -0.42);
+      this.tmpLook.set(3.4 - portrait * 0.28, 1.66 - portrait * 2.23, -0.42);
       // A tall screen needs enough horizontal space for the stern and the cast.
       const framing = clamp(0.53 / cam.aspect, 1, 1.45);
-      if (framing > 1) cam.position.sub(focus).multiplyScalar(framing).add(focus);
-      cam.lookAt(focus);
+      if (framing > 1) cam.position.sub(this.tmpLook).multiplyScalar(framing).add(this.tmpLook);
+      cam.lookAt(this.tmpLook);
       this.line.update(t, exp.rod, height, dt, this.boat);
       u.bob.value.copy(this.line.bob.position);
       u.splash.value = ['waiting', 'bite', 'reeling'].includes(exp.rod.phase) ? 1 : 0;

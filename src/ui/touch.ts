@@ -5,14 +5,14 @@ import { pt } from '../data/pt';
 export const touchMode = () => document.body.classList.contains('touch');
 export function touchPad() {
   return `<div class="touch-controls">
- <div data-touch="move" id="stick" aria-label="Nadar"><i></i></div>
- <button data-touch="surface">${icon(Ship)}${pt.surface}</button>
- <button data-touch="up" aria-label="${pt.up}">${icon(ArrowUp)}</button>
- <button data-touch="down" aria-label="${pt.down}">${icon(ArrowDown)}</button>
- <button data-touch="fire" aria-label="Capturar">${icon(Crosshair)}<span id="cool"></span></button>
- <button data-touch="dodge">${icon(ChevronsRight)}<span id="evade">${pt.dodge}</span></button>
- <button data-touch="lure">${icon(Fish)}<span id="decoy">${pt.lure}</span></button>
- <button data-touch="switch" id="tool"></button></div>`;
+ <div data-touch="move" id="stick" role="group" aria-label="Nadar"><i></i></div>
+ <button type="button" data-touch="surface" aria-label="${pt.surface}">${icon(Ship)}${pt.surface}</button>
+ <button type="button" data-touch="up" aria-label="${pt.up}">${icon(ArrowUp)}</button>
+ <button type="button" data-touch="down" aria-label="${pt.down}">${icon(ArrowDown)}</button>
+ <button type="button" data-touch="fire" aria-label="Capturar">${icon(Crosshair)}<span id="cool"></span></button>
+ <button type="button" data-touch="dodge" aria-label="${pt.dodge}">${icon(ChevronsRight)}<span id="evade">${pt.dodge}</span></button>
+ <button type="button" data-touch="lure" aria-label="${pt.lure}">${icon(Fish)}<span id="decoy">${pt.lure}</span></button>
+ <button type="button" data-touch="switch" id="tool" aria-label="Trocar equipamento"></button></div>`;
 }
 
 type Contact = { kind: string; x: number; y: number; radius: number };

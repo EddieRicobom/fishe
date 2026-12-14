@@ -18,6 +18,9 @@ const tunes: Partial<Record<GameEvent['type'] | 'ui', number[]>> = {
   dodge: [145, 240],
   repel: [233, 420],
   distract: [228, 367, 432],
+  cook: [392, 523, 659],
+  research: [523, 659, 880, 1175],
+  boss: [110, 146.8, 196, 293.7, 392],
 };
 export class Sound {
   private ctx?: AudioContext;

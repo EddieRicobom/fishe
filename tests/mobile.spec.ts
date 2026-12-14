@@ -25,12 +25,17 @@ test('captura, volta ao porto e salva por toque nas duas orientações', async (
   await page.locator('[data-tab="catalog"]').tap();
   await page.locator('#biomeFilter').selectOption('4');
   await expect(page.locator('.hub-content article')).toHaveCount(21);
+  await page.locator('[data-tab="kitchen"]').tap();
+  await expect(page.locator('.hub-content')).toContainText('Instale a Cozinha do Chef');
+  await page.locator('[data-tab="research"]').tap();
+  await expect(page.locator('.hub-content')).toContainText('Instale a Sala de Pesquisa');
   await page.locator('[data-tab="orders"]').tap();
   await capture('cais-retrato');
   await page.getByRole('button', { name: 'Partir em expedição' }).tap();
   await expect(page.getByTestId('hud')).toBeVisible();
   await page.locator('#rod').tap();
   await expect(page.locator('#rod')).not.toHaveAttribute('data-phase', 'idle');
+  await expect(page.locator('#captions')).toContainText('[Som: isca na água]');
   await capture('barco-retrato');
   await page.locator('[data-act="dive"]').tap();
   await expect(page.locator('#lock')).toBeVisible();

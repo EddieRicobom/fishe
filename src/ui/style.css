@@ -441,3 +441,263 @@ button {
     width: 46%;
   }
 }
+
+/* Legendas, acessibilidade e remapeamento */
+#captions {
+  position: fixed;
+  z-index: 5;
+  top: calc(max(4vh, var(--safe-top)) + 72px);
+  left: var(--safe-left);
+  display: grid;
+  gap: 4px;
+  max-width: min(360px, 28vw);
+  pointer-events: none;
+}
+#captions:empty,
+body.hub-active #captions,
+#modal:not(:empty) ~ #captions {
+  display: none;
+}
+#captions p {
+  margin: 0;
+  padding: 6px 10px;
+  color: #fff;
+  background: #00151fee;
+  border-left: 4px solid var(--mint);
+  border-radius: 2px;
+  box-shadow: 0 4px 14px #0006;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.touch #captions {
+  top: calc(var(--safe-top) + 132px);
+  max-width: min(64vw, 300px);
+}
+.touch #captions p {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.touch #captions p:not(:last-child) {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .touch #captions {
+    top: var(--safe-top);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(34vw, 300px);
+  }
+}
+.dialog.remap {
+  width: min(580px, 95vw);
+}
+.remap-status {
+  min-height: 2.9em;
+  padding: 8px 10px;
+  color: #082e39;
+  background: #082e3910;
+  border-left: 4px solid #b43b28;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.keymap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 16px;
+  margin: 2px 0 8px;
+}
+.keyrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  border-top: var(--stroke);
+  color: #264750;
+  font-size: 14px;
+  font-weight: 750;
+}
+.keybind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  min-height: 38px;
+  padding: 5px 10px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+}
+.keybind:hover {
+  background: #82efd3;
+}
+.keybind kbd {
+  color: var(--ink);
+  border-color: #082e3955;
+  background: #082e3912;
+}
+.keybind.capturing {
+  background: var(--red);
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (max-width: 540px) {
+  .keymap {
+    grid-template-columns: 1fr;
+  }
+  .keyrow {
+    min-height: 44px;
+  }
+}
+body.high-contrast {
+  --stroke: 2px solid #ffffff;
+}
+body.high-contrast .glass,
+body.high-contrast .hud .glass,
+body.high-contrast .routes button,
+body.high-contrast #boss,
+body.high-contrast #lock span,
+body.high-contrast #shelter,
+body.high-contrast #signal,
+body.high-contrast #instruction,
+body.high-contrast #threat,
+body.high-contrast #captions p,
+body.high-contrast #feedback {
+  background: #00151f !important;
+  color: #fff !important;
+  border: 2px solid #fff !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+body.high-contrast #threat,
+body.high-contrast #feedback {
+  border-left: 6px solid #ffb000 !important;
+}
+body.high-contrast .hud .routes button {
+  background: #fff6df !important;
+  color: #00151f !important;
+  border: 2px solid #00151f !important;
+}
+body.high-contrast .hud .gold,
+body.high-contrast .gold {
+  background: #ff7a52 !important;
+  color: #00151f !important;
+  border: 2px solid #00151f !important;
+}
+body.high-contrast .hub-panel,
+body.high-contrast .dialog,
+body.high-contrast .hub-stats > div,
+body.high-contrast .hub-stats button {
+  background: #fffdf4 !important;
+  color: #00151f !important;
+  border: 3px solid #00151f !important;
+  box-shadow: none !important;
+}
+body.high-contrast .hub-license,
+body.high-contrast .hub-tip,
+body.high-contrast .hub-content,
+body.high-contrast .hub article p,
+body.high-contrast .dialog p,
+body.high-contrast .dialog label,
+body.high-contrast .keyrow {
+  color: #00151f !important;
+}
+body.high-contrast .hub-tag,
+body.high-contrast .hub article small,
+body.high-contrast .hub .req-miss,
+body.high-contrast .req {
+  color: #7a1608 !important;
+}
+body.high-contrast .hub .req.met,
+body.high-contrast .hub-license .met {
+  color: #005b3f !important;
+}
+body.high-contrast .hub button:not(:disabled) {
+  border: 2px solid #00151f !important;
+}
+body.high-contrast .hub button.active {
+  background: #00151f !important;
+  color: #fff !important;
+}
+body.high-contrast .hub nav {
+  border-color: #00151f !important;
+}
+body.high-contrast #captions p {
+  border-left: 6px solid #ffb000 !important;
+}
+body.text-large .hub article strong {
+  font-size: 20px;
+}
+body.text-large .hub article p,
+body.text-large .hub-tip,
+body.text-large .hub-departure label,
+body.text-large .hub-content {
+  font-size: 16px;
+}
+body.text-large .hub article small,
+body.text-large .hub-tag {
+  font-size: 13px;
+}
+body.text-large .hub button,
+body.text-large .hub select {
+  font-size: 15px;
+}
+body.text-large .hub nav button {
+  font-size: 14px;
+}
+@media (min-width: 761px) {
+  body.text-large .hub nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  body.text-large .hub nav button {
+    flex: 1 1 auto;
+  }
+}
+body.text-large .dialog {
+  width: min(540px, 96vw);
+  font-size: 18px;
+}
+body.text-large .dialog.controls,
+body.text-large .dialog.remap {
+  width: min(680px, 96vw);
+}
+body.text-large .dialog p,
+body.text-large .dialog label,
+body.text-large .manual strong,
+body.text-large .remap-status,
+body.text-large .keyrow {
+  font-size: 16px;
+}
+body.text-large .hud .glass,
+body.text-large .hud .fishing p,
+body.text-large .hud .guide,
+body.text-large .hud .bait {
+  font-size: 16px;
+}
+body.text-large .hud .area strong {
+  font-size: 25px;
+}
+body.text-large .hud #rod {
+  font-size: 20px;
+}
+body.text-large .touch .hud .area strong {
+  font-size: 15px;
+}
+body.text-large .touch .hud .fishing p,
+body.text-large .touch #instruction,
+body.text-large .touch #threat {
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

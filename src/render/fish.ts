@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BOSSES } from '../data/bosses';
 import { predatorVisuals, species } from '../data/species';
 import { fishGeometry } from './fish-geometry';
 import { fishMaterial } from './fish-material';
@@ -9,6 +10,7 @@ const sardine = species[0].visual;
 const catalog = new Map([
   ...species.map((item) => [item.id, item.visual] as const),
   ...Object.entries(predatorVisuals),
+  ...Object.values(BOSSES).map((boss) => [boss.id, boss.visual] as const),
 ]);
 
 export function makeFish(id: string, model?: () => THREE.Object3D): THREE.Object3D {

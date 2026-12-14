@@ -1,23 +1,64 @@
 import type { Game } from '../core/game';
-import { licenseRequirements, nextDiveLicense } from '../core/economy';
-import type { ActionResult, BaitId, CatchRecord, EquipmentId, FacilityId } from '../core/types';
+import {
+  aquariumCapacity,
+  aquariumIncome,
+  discoveries,
+  facilityCost,
+  facilityReason,
+  facilityMaxLevel,
+  licenseRequirements,
+  nextDiveLicense,
+  orderReason,
+  orderUnlocked,
+  recipeReason,
+  researchReason,
+  researchRequirements,
+  tierName,
+  upgradeReason,
+} from '../core/economy';
+import type {
+  ActionResult,
+  BaitId,
+  CatchRecord,
+  EquipmentId,
+  FacilityId,
+  RecipeId,
+  ResearchId,
+} from '../core/types';
+import { BOSSES } from '../data/bosses';
 import { BIOME_ORDER } from '../core/world';
 import { species } from '../data/species';
-import { EQUIPMENT, FACILITIES, BAITS, ORDERS, WEATHER, BIOMES } from '../data/progression';
+import {
+  AQUARIUM_CARE_LIMIT,
+  AQUARIUM_FEED_COST,
+  BAITS,
+  BIOMES,
+  EQUIPMENT,
+  FACILITIES,
+  ORDERS,
+  RECIPES,
+  RECIPE_ORDER,
+  RESEARCH_ORDER,
+  RESEARCH_PROJECTS,
+  WEATHER,
+} from '../data/progression';
 import { HUB_TEXT as t } from '../data/hubText';
 import { pt } from '../data/pt';
 import { icon } from './menu';
 import {
   ArrowRight,
   BadgeCheck,
+  ChefHat,
   CloudRain,
   Compass,
   Fish,
+  FlaskConical,
   LockKeyhole,
   Moon,
   Pause,
   Shell,
   Sun,
+  Utensils,
 } from 'lucide';
 import logo from './fishe.png';
 import './hub.css';
@@ -38,6 +79,14 @@ function row(title: string, body: string, actions = '', caption = '') {
   return `<article><div>${caption ? `<small>${caption}</small>` : ''}<strong>${title}</strong><p>${body}</p></div>${actions ? `<aside>${actions}</aside>` : ''}</article>`;
 }
 const dimensions = (fish: CatchRecord) => `${fish.length} cm · ${fish.weight.toFixed(2)} kg`;
+const requirementList = (list: { label: string; met: boolean }[]) =>
+  list
+    .map(
+      ({ label, met }) =>
+        `<span class="req ${met ? 'met' : ''}">${met ? '✓' : '○'} ${label}</span>`,
+    )
+    .join(' ');
+
 export class Hub {
   private tab: Tab = 'orders';
   private biome = -1;
@@ -66,18 +115,35 @@ export class Hub {
         return ORDERS.map((o) => {
           const state = s.orders[o.id],
             done = state.completed,
-            count = Math.min(this.game.orderMatches(o.id).length, o.count);
+            unlocked = orderUnlocked(s, o),
+            blocking = o.requires
+              ? ORDERS.find((entry) => entry.id === o.requires && !s.orders[entry.id]?.completed)
+              : undefined,
+            bossDone = !o.boss || (s.bosses[o.boss]?.defeated ?? 0) > 0,
+            count = Math.min(this.game.orderMatches(o.id).length, o.count),
+            reason = done ? undefined : orderReason(s, o.id),
+            ready = !done && !reason;
+          const label = done
+            ? t.completed
+            : !unlocked
+              ? t.locked
+              : o.boss || o.count === 0
+                ? bossDone
+                  ? t.deliverBoss
+                  : t.bossPending
+                : `${t.deliver} · ${count}/${o.count}`;
+          const detail = !unlocked
+            ? `<br><span class="req-miss">${t.locked}: ${escape(blocking?.title ?? '')}</span>`
+            : o.boss && !bossDone
+              ? `<br><span class="req-miss">${escape(BOSSES[o.boss].name)}</span>`
+              : '';
           return row(
             o.title,
-            o.description,
-            btn(
-              done ? t.completed : t.deliver + ' · ' + count + '/' + o.count,
-              'order',
-              o.id,
-              done || count < o.count,
-              !done && count === o.count,
-            ),
-            `${o.npc} &nbsp; · &nbsp; ${cash(o.reward)} &nbsp; +${o.xp} XP ${done ? '' : ' · ' + t.by + ' ' + state.deadline}`,
+            o.description + detail,
+            btn(label, 'order', o.id, done || !ready, ready),
+            `${t.chain} ${o.step} · ${o.npc} &nbsp; · &nbsp; ${cash(o.reward)} &nbsp; +${o.xp} XP ${
+              done || !unlocked ? '' : ' · ' + t.by + ' ' + state.deadline
+            }`,
           );
         }).join('');
       case 'inventory':
@@ -100,13 +166,103 @@ export class Hub {
                   ),
                 )
                 .join('');
-      case 'aquarium':
+      case 'aquarium': {
+        const capacity = aquariumCapacity(s);
+        const income = aquariumIncome(s);
+        const care =
+          s.aquariumCare > 0 ? t.wellFed(s.aquariumCare) : t.notFed;
+        const header =
+          `<div class="hub-tag">${s.aquarium.length} / ${capacity} ${t.inTank} · ${care}</div>` +
+          `<div class="hub-tag subtle">${t.income(income)}</div>`;
+        if (!s.facilities.aquarium) return header + `<p>${t.needAquarium}</p>`;
+        const feed = s.aquarium.length
+          ? `<div class="hub-actions">${btn(
+              `${icon(Utensils)} ${t.feed} · ${cash(AQUARIUM_FEED_COST)}`,
+              'feedAquarium',
+              '',
+              s.aquariumCare >= AQUARIUM_CARE_LIMIT,
+            )}</div>`
+          : '';
         return (
-          `<div class="hub-tag">${s.aquarium.length} / ${s.facilities.aquarium ? 10 : 3} ${t.inTank}</div>` +
+          header +
+          feed +
           (s.aquarium
-            .map((f) => row(name(f.speciesId), dimensions(f), btn(t.remove, 'remove', f.id)))
+            .map((f) =>
+              row(
+                name(f.speciesId),
+                `${dimensions(f)} · ${BIOMES[f.biome].name} · +${3 + f.rarity} conchas base`,
+                btn(t.remove, 'remove', f.id),
+                pt.levels[f.rarity],
+              ),
+            )
             .join('') || t.emptyTank)
         );
+      }
+      case 'kitchen': {
+        if (!s.facilities.kitchen) return `<p>${t.needKitchen}</p>`;
+        const selected = s.meal;
+        const header =
+          `<div class="hub-tag">${icon(ChefHat)} Cozinha nível ${s.facilities.kitchen} / 3 · ${
+            selected ? `${t.dish}: ${escape(RECIPES[selected].name)}` : t.noDish
+          }</div>`;
+        return (
+          header +
+          RECIPE_ORDER.map((id) => {
+            const recipe = RECIPES[id];
+            const portions = s.dishes[id] ?? 0;
+            const reason = recipeReason(s, id);
+            const active = selected === id;
+            const actions =
+              btn(icon(Utensils) + ' ' + t.cook, 'cook', id, Boolean(reason)) +
+              (portions > 0
+                ? btn(
+                    active ? icon(ChefHat) + ' ' + t.cancelServe : t.serve,
+                    'meal',
+                    id,
+                    false,
+                    active,
+                  )
+                : '');
+            return row(
+              recipe.name,
+              `${recipe.description} <strong>${recipe.effect}</strong>${
+                reason ? `<br><span class="req-miss">${reason}</span>` : ''
+              }`,
+              actions,
+              `Cozinha nível ${recipe.kitchenLevel} · ${t.pantry(portions)}${
+                active ? ' · ' + t.served : ''
+              }`,
+            );
+          }).join('')
+        );
+      }
+      case 'research': {
+        const header = `<div class="hub-tag">${icon(FlaskConical)} ${t.researchProgress(
+          discoveries(s),
+        )} · ${s.facilities.research ? 'Laboratório ativo' : t.needResearch}</div>`;
+        return (
+          header +
+          RESEARCH_ORDER.map((id) => {
+            const project = RESEARCH_PROJECTS[id];
+            const done = Boolean(s.research[id]);
+            const reason = done ? undefined : researchReason(s, id);
+            const requirements = researchRequirements(s, project);
+            return row(
+              project.name + (done ? ' · ' + t.done : ''),
+              `${project.description} <strong>${project.effect}</strong><br>${requirementList(requirements)}${
+                reason && !done ? `<br><span class="req-miss">${reason}</span>` : ''
+              }`,
+              btn(
+                done ? t.done : `${icon(FlaskConical)} Pesquisar · ${cash(project.cost)}`,
+                'research',
+                id,
+                done || Boolean(reason),
+              ),
+              `Nível ${project.level} · ${cash(project.cost)}`,
+            );
+          }).join('')
+        );
+      }
       case 'catalog':
         return (
           `<select id="biomeFilter" aria-label="Filtrar por bioma">
@@ -149,28 +305,40 @@ export class Hub {
           entries(EQUIPMENT)
             .map(([id, e]) => {
               const tier = s.equipment[id],
-                cost = e.costs[tier - 1];
+                cost = e.costs[tier - 1],
+                reason = tier < e.tiers.length ? upgradeReason(s, id) : undefined;
               return row(
-                e.name + ' · ' + ['I', 'II', 'III'][tier - 1],
-                e.description + ' ' + e.tiers[tier - 1] + (tier < 3 ? ' → ' + e.tiers[tier] : ''),
-                btn(cost ? t.upgrade + ' ' + cash(cost) : t.max, 'equipment', id, !cost),
+                e.name + ' · ' + tierName(tier),
+                e.description +
+                  ' ' +
+                  e.tiers[tier - 1] +
+                  (tier < e.tiers.length ? ' → ' + e.tiers[tier] : '') +
+                  (reason ? `<br><span class="req-miss">${reason}</span>` : ''),
+                btn(cost ? t.improve + ' ' + cash(cost) : t.max, 'equipment', id, !cost),
               );
             })
             .join('') +
           `<div class="hub-tag">${t.facility}</div>` +
           entries(FACILITIES)
-            .map(([id, f]) =>
-              row(
-                f.name,
-                f.effect,
-                btn(
-                  s.facilities[id] ? t.installed : t.install + ' ' + cash(f.cost),
-                  'facility',
-                  id,
-                  !!s.facilities[id],
-                ),
-              ),
-            )
+            .map(([id, f]) => {
+              const level = s.facilities[id] ?? 0;
+              const max = facilityMaxLevel(id);
+              const cost = facilityCost(s, id);
+              const reason = cost !== null ? facilityReason(s, id) : undefined;
+              const title = f.name + (max > 1 ? ` · nível ${level}/${max}` : '');
+              const label =
+                cost === null
+                  ? t.max
+                  : level
+                    ? `${t.upgrade} · ${cash(cost)}`
+                    : `${t.install} · ${cash(cost)}`;
+              return row(
+                title,
+                f.effect + (reason ? `<br><span class="req-miss">${reason}</span>` : ''),
+                btn(label, 'facility', id, cost === null),
+                level && max === 1 ? t.installed : '',
+              );
+            })
             .join('')
         );
     }
@@ -190,27 +358,31 @@ export class Hub {
             )
             .join(' ')}`
         : '');
+    const selectedMeal = s.meal && (s.dishes[s.meal] ?? 0) > 0 ? s.meal : null;
     this.root.innerHTML = `<div class="hub">
     <header class="hub-top"><div class="hub-brand"><img src="${logo}" alt="${pt.title}"></div>
      <div class="hub-stats">
       <div>${icon(s.forecast === 'clear' ? Sun : CloudRain)} ${WEATHER[s.forecast]}</div>
-      <div>${icon(Compass)} ${t.level} ${stats.level} · ${s.xp} XP</div>
-      <div>${cash(s.coins)} ${t.coins}</div>
+      <div>${icon(Compass)} ${t.level} ${stats.level} · ${Math.round(s.xp)} XP</div>
+      <div>${icon(Shell)} ${s.coins} ${t.coins}</div>
       <button data-action="pause" title="${t.pause}" aria-label="${t.pause}">${icon(Pause)}</button>
      </div></header>
     <section class="hub-panel" data-section="${this.tab}">
      <div class="hub-tag">${t.harbor} &nbsp; / &nbsp; ${t.trip} ${String(s.trip + 1).padStart(2, '0')}</div>
      <h1>${t.title}</h1>
      <div class="hub-license">${progress}</div>
-     <nav aria-label="Estação">${entries(t.tabs)
+     <nav aria-label="Estação" role="tablist">${entries(t.tabs)
        .map(
          ([id, label]) =>
-           `<button aria-pressed="${this.tab === id}" data-tab="${id}" class="${id === this.tab ? 'active' : ''}">${label}</button>`,
+           `<button role="tab" aria-selected="${this.tab === id}" aria-pressed="${this.tab === id}" data-tab="${id}" class="${id === this.tab ? 'active' : ''}">${label}</button>`,
        )
        .join('')}</nav>
      <div class="hub-content">${this.list()}</div>
      <div class="hub-tip">${escape(this.message || t.tips[this.tab])}</div>
      <div class="hub-departure">
+      <span class="hub-dish" title="${selectedMeal ? RECIPES[selectedMeal].effect : t.noDish}">${icon(
+        selectedMeal ? ChefHat : Utensils,
+      )} ${selectedMeal ? escape(RECIPES[selectedMeal].name) : t.noDish}</span>
       <label>${icon(Fish)} ${t.bait}
        <select id="baitChoice">${entries(BAITS)
          .map(
@@ -222,7 +394,23 @@ export class Hub {
      </div>
      <button data-action="start" class="primary">${t.start} ${icon(ArrowRight)}</button>
     </section></div>`;
-    this.root.querySelector('.hub-content')!.scrollTop = scroll;
+    const content = this.root.querySelector<HTMLElement>('.hub-content')!;
+    content.scrollTop = scroll;
+    if (this.tab === 'orders') {
+      const current = [...content.querySelectorAll<HTMLButtonElement>('[data-action="order"]')].find(
+        (button) => button.textContent?.trim() !== t.completed,
+      );
+      const article = current?.closest('article');
+      if (article) {
+        content.scrollTop = Math.max(
+          0,
+          content.scrollTop +
+            article.getBoundingClientRect().top -
+            content.getBoundingClientRect().top -
+            4,
+        );
+      }
+    }
     const nav = this.root.querySelector('nav')!;
     const active = nav.querySelector<HTMLElement>('.active')!;
     nav.scrollLeft =
@@ -269,6 +457,9 @@ export class Hub {
             case 'remove':
               this.action(() => this.game.removeExhibit(id));
               break;
+            case 'feedAquarium':
+              this.action(() => this.game.feedAquarium());
+              break;
             case 'order':
               this.action(() => this.game.fulfillOrder(id));
               break;
@@ -277,6 +468,19 @@ export class Hub {
               break;
             case 'facility':
               this.action(() => this.game.buyFacility(id as FacilityId));
+              break;
+            case 'cook':
+              this.action(() => this.game.cook(id as RecipeId));
+              break;
+            case 'meal':
+              this.action(() =>
+                this.game.selectMeal(
+                  this.game.state.meal === id ? null : (id as RecipeId),
+                ),
+              );
+              break;
+            case 'research':
+              this.action(() => this.game.researchProject(id as ResearchId));
               break;
           }
         }),

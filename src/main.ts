@@ -1,8 +1,14 @@
 import './ui/style.css';
 import { SwimInput, touchMode } from './ui/touch';
 import { Game } from './core/game';
+import {
+  CONTROL_ACTIONS,
+  DEFAULT_BINDINGS,
+  isControlAction,
+  keyName,
+} from './core/controls';
 import { clamp } from './core/world';
-import type { ActionResult, Quality } from './core/types';
+import type { ActionResult, ControlAction, GameEvent, Quality } from './core/types';
 import { World } from './render/renderer';
 import { Hub } from './ui/hub';
 import { hud, updateHud } from './ui/hud';
@@ -13,7 +19,8 @@ import { Sound } from './audio/sound';
 const ui = document.getElementById('ui')!,
   modal = document.getElementById('modal')!,
   canvas = document.querySelector('canvas')!,
-  feedback = document.getElementById('feedback')!;
+  feedback = document.getElementById('feedback')!,
+  captions = document.getElementById('captions')!;
 const game = new Game(),
   audio = new Sound();
 const swim = new SwimInput();
@@ -26,6 +33,8 @@ const keys = new Set<string>();
 let world: World | undefined,
   hub: Hub,
   page: Page | undefined,
+  remapping: ControlAction | null = null,
+  hudDirty = false,
   playing = false,
   shown = '',
   yaw = 0,
@@ -35,6 +44,17 @@ let world: World | undefined,
   oldVolume = 0.7;
 let previous = performance.now();
 const abort = new AbortController();
+type CaptionEntry = { id: number; text: string };
+let captionEntries: CaptionEntry[] = [];
+let captionSequence = 0;
+const escapeText = (value: string) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+const bind = (action: ControlAction) => game.state.settings.bindings[action];
+const isCode = (code: string, action: ControlAction) => bind(action) === code;
+
 function on<K extends keyof WindowEventMap>(event: K, fn: (e: WindowEventMap[K]) => void) {
   window.addEventListener(event, fn, { signal: abort.signal });
 }
@@ -43,12 +63,46 @@ function toast(text: string, life = 2800) {
   feedback.textContent = text;
   toastTimer = window.setTimeout(() => (feedback.textContent = ''), life);
 }
+function renderCaptions() {
+  captions.innerHTML = captionEntries
+    .map((entry) => `<p>${escapeText(entry.text)}</p>`)
+    .join('');
+}
+function clearCaptions() {
+  captionEntries = [];
+  captions.replaceChildren();
+}
+function pushCaption(event: GameEvent) {
+  if (!game.state.settings.subtitles) return;
+  const cue = pt.captions[event.type] ?? '';
+  const text = [cue ? `[Som: ${cue}]` : '', event.message ?? ''].filter(Boolean).join(' ');
+  if (!text) return;
+  const entry: CaptionEntry = { id: ++captionSequence, text };
+  captionEntries = [...captionEntries.slice(-2), entry];
+  renderCaptions();
+  window.setTimeout(() => {
+    captionEntries = captionEntries.filter((item) => item.id !== entry.id);
+    renderCaptions();
+  }, 5200);
+}
+function applySettings() {
+  const settings = game.state.settings;
+  document.body.classList.toggle('high-contrast', settings.highContrast);
+  document.body.classList.toggle('text-large', settings.largeText);
+  if (!settings.subtitles) clearCaptions();
+}
 function reset() {
   swim.reset();
   rodPointer = undefined;
   held = false;
   keys.clear();
   if (document.pointerLockElement) document.exitPointerLock();
+}
+function refreshHud() {
+  hudDirty = false;
+  if (!playing || game.state.scene === 'hub' || shown !== game.state.scene) return;
+  ui.innerHTML = hud(game.state.scene === 'dive', game.state.settings);
+  if (game.state.scene === 'dive') mouse();
 }
 function mouse() {
   if (
@@ -66,16 +120,35 @@ function mouse() {
     /* fallback to relative motion */
   }
 }
+function paintModal() {
+  modal.innerHTML = page ? dialog(page, game.state.settings, remapping) : '';
+  ui.inert = !!page;
+  if (page) {
+    const target =
+      (remapping
+        ? modal.querySelector<HTMLElement>('.keybind.capturing')
+        : modal.querySelector<HTMLElement>('.dialog select, .dialog input, .dialog .keybind, .dialog .choice')) ??
+      modal.querySelector<HTMLElement>('button');
+    target?.focus();
+  }
+}
 function popup(next?: Page) {
   page = next;
+  remapping = null;
   if (page) reset();
-  modal.innerHTML = page ? dialog(page, game.state.settings) : '';
-  ui.inert = !!page;
-  if (page) modal.querySelector<HTMLButtonElement>('.choice')?.focus();
-  else mouse();
+  paintModal();
+  if (!page) {
+    if (hudDirty) refreshHud();
+    mouse();
+  }
   previous = performance.now();
 }
 function back() {
+  remapping = null;
+  if (page === 'remap') {
+    popup('controls');
+    return;
+  }
   popup(playing && page !== 'pause' ? 'pause' : undefined);
 }
 function pause() {
@@ -85,13 +158,17 @@ function pause() {
 }
 function show() {
   reset();
+  applySettings();
   toast('');
   if (!playing) {
     shown = '';
+    document.body.classList.remove('hub-active');
     ui.innerHTML = title(game.hasSave(), game.state.settings.masterVolume);
     return;
   }
   shown = game.state.scene;
+  hudDirty = false;
+  document.body.classList.toggle('hub-active', shown === 'hub');
   if (shown === 'hub') {
     hub = new Hub(ui, game, events, pause);
     hub.render();
@@ -99,25 +176,38 @@ function show() {
     const player = game.state.expedition!.player;
     yaw = player.yaw;
     pitch = player.pitch;
-    ui.innerHTML = hud(shown === 'dive');
+    ui.innerHTML = hud(shown === 'dive', game.state.settings);
     if (shown === 'dive') mouse();
   }
   previous = performance.now();
 }
 function events() {
   const queue = game.takeEvents();
-  if (playing && shown !== game.state.scene) show();
+  if (playing && shown !== game.state.scene) {
+    show();
+    clearCaptions();
+  }
   for (const event of queue) {
     audio.play(event.type);
     world?.event(event);
+    pushCaption(event);
   }
   const highlight =
-    queue.find((e) => e.type === 'rescue' || e.type === 'unlock') ??
-    queue.find((e) => e.type === 'catch') ??
+    queue.find((e) => ['rescue', 'unlock', 'boss'].includes(e.type)) ??
+    queue.find((e) => ['catch', 'cook', 'research'].includes(e.type)) ??
     queue.find(
       (e) =>
-        !['scene', 'hook', 'cast', 'bite', 'shot', 'upgrade', 'sale', 'order'].includes(e.type) &&
-        e.message,
+        ![
+          'scene',
+          'hook',
+          'cast',
+          'bite',
+          'shot',
+          'upgrade',
+          'sale',
+          'order',
+          'notice',
+        ].includes(e.type) && e.message,
     );
   if (highlight?.message) {
     const fish = queue.filter((e) => e.record);
@@ -126,7 +216,7 @@ function events() {
         (highlight.record
           ? ' · ' + pt.levels[highlight.record.rarity] + (fish.length > 1 ? ' ×' + fish.length : '')
           : ''),
-      highlight.type === 'rescue' ? 5500 : 2400,
+      ['rescue', 'boss'].includes(highlight.type) ? 5500 : 2400,
     );
   }
 }
@@ -148,8 +238,10 @@ function start(fresh: boolean) {
   }
   playing = true;
   page = undefined;
+  remapping = null;
   modal.replaceChildren();
   ui.inert = false;
+  clearCaptions();
   show();
   events();
 }
@@ -182,8 +274,16 @@ function button(action: string) {
     }
     case 'settings':
     case 'controls':
+    case 'remap':
     case 'credits':
       popup(action);
+      break;
+    case 'resetBindings':
+      game.updateSettings({ bindings: { ...DEFAULT_BINDINGS } });
+      remapping = null;
+      hudDirty = true;
+      paintModal();
+      toast('Controles restaurados.');
       break;
     case 'pause':
       pause();
@@ -225,6 +325,13 @@ on('input', (e) => {
   if (input.id === 'mouseSensitivity') settings.mouseSensitivity = Number(input.value);
   if (input.id === 'reducedMotion' && input instanceof HTMLInputElement)
     settings.reducedMotion = input.checked;
+  if (input.id === 'highContrast' && input instanceof HTMLInputElement)
+    settings.highContrast = input.checked;
+  if (input.id === 'largeText' && input instanceof HTMLInputElement)
+    settings.largeText = input.checked;
+  if (input.id === 'subtitles' && input instanceof HTMLInputElement)
+    settings.subtitles = input.checked;
+  applySettings();
   if (game.hasSave()) game.save();
   if (!playing) show();
 });
@@ -233,6 +340,13 @@ on('click', (e) => {
   if (!target) return;
   audio.unlock(game.state.settings.masterVolume);
   audio.play('ui');
+  if (target.dataset.bind) {
+    if (isControlAction(target.dataset.bind)) {
+      remapping = target.dataset.bind;
+      paintModal();
+    }
+    return;
+  }
   if (target.dataset.act) button(target.dataset.act);
 });
 on('pointerdown', (e) => {
@@ -297,14 +411,60 @@ on('mousemove', (e) => {
   pitch = clamp(pitch - e.movementY * speed, -1.42, 1.42);
 });
 on('keydown', (e) => {
-  if (e.code === 'Escape' || (e.code === 'KeyP' && playing)) {
+  if (remapping) {
+    if (e.key === 'Tab') return;
+    e.preventDefault();
+    if (e.code === 'Escape') {
+      remapping = null;
+      paintModal();
+      return;
+    }
+    if (e.repeat || !e.code || /^F\d+$/.test(e.code)) return;
+    const action = remapping;
+    game.state.settings.bindings[action] = e.code;
+    remapping = null;
+    hudDirty = true;
+    game.save();
+    paintModal();
+    const duplicate = CONTROL_ACTIONS.find(
+      (other) => other !== action && game.state.settings.bindings[other] === e.code,
+    );
+    toast(
+      duplicate
+        ? pt.keyConflict(keyName(e.code), pt.keyActions[duplicate])
+        : pt.keyUpdated(pt.keyActions[action], keyName(e.code)),
+    );
+    return;
+  }
+  if (page && e.key === 'Tab') {
+    const focusables = [
+      ...modal.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), select, input, [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((element) => element.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0],
+      last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    } else if (!modal.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+  if (e.code === 'Escape' || (playing && !page && isCode(e.code, 'pause'))) {
     if (!e.repeat) {
       if (page) back();
       else pause();
     }
     return;
   }
-  if (page || (e.ctrlKey && e.code !== 'ControlLeft') || e.metaKey || e.altKey) return;
+  if (page || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!playing) {
     if (e.code === 'Enter' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
       audio.unlock(game.state.settings.masterVolume);
@@ -313,18 +473,18 @@ on('keydown', (e) => {
     return;
   }
   if (shown === 'hub') return;
-  if (e.code === 'Space' || e.code === 'ControlLeft') e.preventDefault();
+  if (e.code === 'Space' || isCode(e.code, 'rod') || isCode(e.code, 'up')) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
   if (shown === 'boat') {
-    if (e.code === 'KeyE') act(game.startDive());
-    else if (e.code === 'KeyV') act(game.returnToHub());
-    else if (e.code === 'Space') act(game.rodAction());
+    if (isCode(e.code, 'interact')) act(game.startDive());
+    else if (isCode(e.code, 'port')) act(game.returnToHub());
+    else if (isCode(e.code, 'rod')) act(game.rodAction());
   } else {
-    if (e.code === 'KeyE') act(game.surface());
-    if (e.code === 'KeyQ') act(game.switchWeapon());
-    if (e.code === 'KeyR') act(game.dodge());
-    if (e.code === 'KeyF') act(game.distract());
+    if (isCode(e.code, 'interact')) act(game.surface());
+    if (isCode(e.code, 'weapon')) act(game.switchWeapon());
+    if (isCode(e.code, 'dodge')) act(game.dodge());
+    if (isCode(e.code, 'lure')) act(game.distract());
   }
 });
 on('keyup', (e) => keys.delete(e.code));
@@ -352,6 +512,7 @@ document.addEventListener(
   { signal: abort.signal },
 );
 const pressed = (code: string) => Number(keys.has(code));
+const down = (action: ControlAction) => keys.has(bind(action));
 function loop(now: number) {
   const dt = clamp((now - previous) / 1000, 0, 0.25);
   previous = now;
@@ -359,15 +520,19 @@ function loop(now: number) {
     const look = dt * 1.64;
     yaw += (pressed('ArrowLeft') - pressed('ArrowRight')) * look;
     pitch = clamp(pitch + (pressed('ArrowUp') - pressed('ArrowDown')) * look, -1.42, 1.42);
+    const sprintKey = bind('sprint');
+    const sprint =
+      down('sprint') ||
+      (['ShiftLeft', 'ShiftRight'].includes(sprintKey) &&
+        (keys.has('ShiftLeft') || keys.has('ShiftRight')));
     game.tick(dt, {
       yaw,
       pitch,
-      forward: swim.forward + pressed('KeyW') - pressed('KeyS'),
-      strafe: swim.strafe + pressed('KeyD') - pressed('KeyA'),
-      vertical:
-        swim.vertical + pressed('Space') - Number(keys.has('KeyC') || keys.has('ControlLeft')),
-      sprint: swim.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight'),
-      reel: held || keys.has('Space'),
+      forward: swim.forward + Number(down('forward')) - Number(down('back')),
+      strafe: swim.strafe + Number(down('right')) - Number(down('left')),
+      vertical: swim.vertical + Number(down('up')) - Number(down('down')),
+      sprint: swim.sprint || sprint,
+      reel: held || down('rod'),
     });
     events();
     world.frame(game.state, game.stats(), shown === 'hub' ? hub.tank : null, dt);
@@ -377,6 +542,7 @@ function loop(now: number) {
   frame = requestAnimationFrame(loop);
 }
 let frame = requestAnimationFrame(loop);
+applySettings();
 show();
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
