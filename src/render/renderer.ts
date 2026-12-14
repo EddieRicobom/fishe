@@ -1,3 +1,5 @@
+import { CoastLife } from './coast-life';
+import { Medusae } from './medusae';
 import { GearCast } from './cast';
 import { tide } from './strata';
 import * as T from 'three';
@@ -54,16 +56,17 @@ class FishPool {
   begin() {
     this.counts.clear();
   }
-  get(id: string) {
-    let models = this.groups.get(id);
+  get(id: string, distant = false) {
+    const key = distant ? 'far:' + id : id;
+    let models = this.groups.get(key);
     if (!models) {
       models = [];
-      this.groups.set(id, models);
+      this.groups.set(key, models);
     }
-    const index = this.counts.get(id) ?? 0;
-    this.counts.set(id, index + 1);
+    const index = this.counts.get(key) ?? 0;
+    this.counts.set(key, index + 1);
     if (!models[index]) {
-      const model = models[0]?.clone() ?? makeFish(id);
+      const model = models[0]?.clone() ?? makeFish(id, undefined, distant);
       model.traverse((o) => {
         if (o instanceof T.Mesh) o.receiveShadow = true;
       });
@@ -112,7 +115,21 @@ export class World {
   private colonies = reefMap(coralUrl);
   private stoneTexture = reefMap();
   private drifts = new Drifts();
-  private school = makeSchool();
+  private coast = new CoastLife();
+  private medusae = new Medusae();
+  private schools = [
+    ['sardinha', -2, -3.6, -12],
+    ['donzela', 4, -18, 3],
+    ['lanterna', -3, -32, -9],
+    ['filete-esmeralda', 4, -50, -5],
+    ['carvao-vivo', -2, -65, -10],
+    ['lanterna', 3, -85, -8],
+    ['lanterna', -4, -96, 5],
+  ].map(([id, x, y, z], i) => {
+    const school = makeSchool(String(id), 7824327 + 31 * i);
+    school.object.position.set(Number(x), Number(y), Number(z));
+    return school;
+  });
   private pool = new FishPool();
   private cast = new GearCast();
   private t = 0;
@@ -178,7 +195,9 @@ export class World {
       this.line.root,
       this.diver.root,
       this.drifts.root,
-      this.school.object,
+      ...this.schools.map((s) => s.object),
+      this.medusae.root,
+      this.coast.root,
       this.pool.root,
       this.cast.root,
     );
@@ -259,7 +278,8 @@ export class World {
     this.bounds.center.copy(entity.position);
     this.bounds.radius = id in BOSSES ? 4.6 : 2.2;
     if (!this.view.intersectsSphere(this.bounds)) return;
-    const model = this.pool.get(id);
+    const distant = 'speciesId' in entity && gap > [9, 13, 18][this.level] && scale < 2.4;
+    const model = this.pool.get(id, distant);
     model.position.copy(entity.position);
     model.scale.setScalar(scale * pulse);
     model.rotation.set(
@@ -268,8 +288,6 @@ export class World {
       clamp(entity.velocity.y * 0.22, -0.62, 0.62),
       'YXZ',
     );
-    if (gap > 12 && this.level < 2) model.children.forEach((child, i) => (child.visible = i < 2));
-    else model.children.forEach((child) => (child.visible = true));
   }
   frame(state: GameState, stats: PlayerStats, tank: string[] | null, dt: number, pulling = false) {
     this.adapt(state.settings.quality, dt);
@@ -319,7 +337,8 @@ export class World {
     this.ocean.sky.visible = this.boat.visible = !under;
     this.line.root.visible = boat;
     this.diver.root.visible = dive;
-    this.school.object.visible = dive && depth < 44 && this.level !== 0;
+    this.medusae.root.visible = dive;
+    if (!dive) for (const school of this.schools) school.object.visible = false;
     if (this.reef) this.reef.visible = under;
     u.time.value = fx.time.value = t;
     u.day.value = day;
@@ -385,6 +404,8 @@ export class World {
       : 0.36 + day * (rain ? 1.21 : 3.48);
     u.projection.value.set(boat ? 0.527 : 0.596, boat ? 0.091 : 0.027);
     const height = (x: number, z: number) => waterLevel(x, z, t, u.rain.value);
+    this.coast.root.visible = !under;
+    if (!under) this.coast.update(t, day, rain, calm, this.level, height);
     this.buoyancy.update(dt, height);
     const { roll, pitch, y } = this.buoyancy;
     this.boat.position.y = y;
@@ -393,7 +414,7 @@ export class World {
     u.splash.value = 0;
     const cam = this.camera;
     this.pool.begin();
-    updateFishTime(t);
+    updateFishTime(t, calm);
     if (dive && p && exp) {
       this.diver.update(p, dt, stats.lamp, calm ? 0 : this.cast.reach);
       if (this.cast.tick(dt, this.diver, this.drifts, calm) && !calm) fx.flash.value = 0.62;
@@ -446,8 +467,22 @@ export class World {
           }
         }
       });
-      this.school.object.position.set(-4, deep > 0.5 ? -32 : -4.5, -12);
-      if (this.school.object.visible) this.school.update(t, dt);
+      this.medusae.update(calm ? 0 : t, p.position, this.level);
+      for (const school of this.schools) {
+        const group = school.object;
+        const gap = distance(group.position, p.position);
+        group.visible = gap < [17, 21, 26][this.level];
+        if (!group.visible) continue;
+        const fade =
+          1 - T.MathUtils.smoothstep(gap, [13, 16, 21][this.level], [17, 21, 26][this.level]);
+        school.update(
+          calm ? 0 : t,
+          calm ? 0 : dt,
+          Math.ceil(fade * [14, 26, 38][this.level]),
+          p.position,
+          this.cast.root.visible ? this.cast.head.position : undefined,
+        );
+      }
       for (const f of exp.fish) {
         const size = SPECIES[f.speciesId]?.size[1];
         this.present(f, f.speciesId, size ? Math.min(2.88, 0.66 + size * 0.009) : 1.4, p.position);
@@ -505,7 +540,11 @@ export class World {
     }
     this.pool.end();
     this.drifts.tick(t, dt, cam.position, this.diver, under, rain, this.level);
-    if (!under) this.ocean.reflect(this.renderer, this.scene, cam);
+    if (!under) {
+      this.coast.root.visible = this.level > 0;
+      this.ocean.reflect(this.renderer, this.scene, cam);
+      this.coast.root.visible = true;
+    }
     this.look.draw(this.scene, cam);
   }
   destroy() {

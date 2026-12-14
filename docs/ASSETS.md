@@ -4,6 +4,8 @@ As imagens abaixo são originais do projeto, geradas com a ferramenta integrada 
 
 As Fases 3 e 4 não adicionaram arquivos de imagem, fonte, áudio ou modelo externos. Chefes, pratos e telas novas reutilizam as malhas procedurais, os materiais e os ícones Lucide já licenciados; o áudio continua sintetizado por Web Audio.
 
+As versões 0.5.1 e 0.6.0 usam malhas 3D originais do Fishe para a vara flexível, os peixes, as gaivotas, os golfinhos e as águas-vivas. A equipe implementou a geometria e a animação em Three.js e os sons do carretel em Web Audio. Esses recursos seguem os termos do código do projeto, sem modelos, texturas ou amostras de terceiros adicionais.
+
 ## Abertura · [oceano.png](../src/ui/oceano.png)
 
 Edição de uma composição original da própria sessão. Prompt final usado com a imagem de referência do projeto.

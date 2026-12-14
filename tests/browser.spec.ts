@@ -12,7 +12,11 @@ for (const [width, height] of [
       if (process.env.GITHUB_ACTIONS === 'true') return;
       // Chromium may still be replacing the compositor surface after a viewport change.
       await expect(async () => {
-        await page.screenshot({ path: info.outputPath(name + '.jpg'), quality: 88, timeout: 25000 });
+        await page.screenshot({
+          path: info.outputPath(name + '.jpg'),
+          quality: 88,
+          timeout: 25000,
+        });
       }).toPass({ timeout: 45000, intervals: [300, 900, 1500] });
     };
     page.on('pageerror', (err) => errors.push(err.message));
@@ -27,6 +31,21 @@ for (const [width, height] of [
       if (!r.ok() && r.status() !== 304) errors.push(r.url());
     });
     await page.setViewportSize({ width, height });
+    // Production Three.js may suppress shader diagnostics. Check the actual WebGL links.
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      const link = gl.linkProgram;
+      gl.linkProgram = function (program) {
+        link.call(this, program);
+        if (!this.getProgramParameter(program, this.LINK_STATUS)) {
+          console.error(
+            'WebGL',
+            this.getProgramInfoLog(program),
+            this.getAttachedShaders(program)?.map((s) => this.getShaderInfoLog(s)),
+          );
+        }
+      };
+    });
     await page.goto('./');
     await expect(page.getByRole('heading', { name: 'Fishe' })).toBeVisible();
     await page.evaluate(async () => {
