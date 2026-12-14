@@ -122,7 +122,12 @@ export function updateHud(game: Game, world: World) {
     lock.hidden = !screen.inView;
     lock.style.left = screen.x + '%';
     lock.style.top = screen.y + '%';
-    lock.querySelector('span')!.textContent =
+    const label = lock.querySelector('span')!;
+    // Keep the reticle on the fish, sliding only its caption near screen edges.
+    const x = (innerWidth * screen.x) / 100;
+    const margin = Math.min(120, innerWidth * 0.4);
+    label.style.left = `calc(50% + ${Math.max(margin, Math.min(innerWidth - margin, x)) - x}px)`;
+    label.textContent =
       ('speciesId' in aim ? SPECIES[aim.speciesId].name : t.predators[aim.kind]) +
       ' · ' +
       distance(p.position, aim.position).toFixed(1) +
@@ -135,7 +140,7 @@ export function updateHud(game: Game, world: World) {
     if (!pos) return;
     const screen = world.screen(pos);
     elem.hidden = !screen.inView;
-    elem.style.left = screen.x + '%';
+    elem.style.left = `clamp(61px, ${screen.x}%, calc(100% - 61px))`;
     elem.style.top = screen.y + '%';
     set(
       id,

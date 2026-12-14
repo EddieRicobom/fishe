@@ -11,7 +11,10 @@ test('captura, volta ao porto e salva por toque nas duas orientações', async (
 
   const capture = async (name: string) => {
     if (process.env.GITHUB_ACTIONS === 'true') return;
-    await page.screenshot({ path: info.outputPath(`${name}.jpg`), quality: 88, timeout: 25000 });
+    // Chromium replaces the compositor surface after a change of viewport.
+    await expect(async () => {
+      await page.screenshot({ path: info.outputPath(`${name}.jpg`), quality: 88, timeout: 25000 });
+    }).toPass({ timeout: 45000, intervals: [300, 900, 1500] });
   };
   const hub = page.locator('.hub-panel');
   await page.goto('./');

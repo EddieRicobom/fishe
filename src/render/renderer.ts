@@ -429,7 +429,11 @@ export class World {
       });
     } else if (boat && exp) {
       cam.position.set(5.02 + portrait * 6.8, 2.72 + portrait * 3.35, 7.64 + portrait * 1.8);
-      cam.lookAt(3.4 - portrait * 0.28, 1.66 - portrait * 2.23, -0.42);
+      const focus = vec(3.4 - portrait * 0.28, 1.66 - portrait * 2.23, -0.42);
+      // A tall screen needs enough horizontal space for the stern and the cast.
+      const framing = clamp(0.53 / cam.aspect, 1, 1.45);
+      if (framing > 1) cam.position.sub(focus).multiplyScalar(framing).add(focus);
+      cam.lookAt(focus);
       this.line.update(t, exp.rod, height, dt, this.boat);
       u.bob.value.copy(this.line.bob.position);
       u.splash.value = ['waiting', 'bite', 'reeling'].includes(exp.rod.phase) ? 1 : 0;
