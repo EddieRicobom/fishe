@@ -2,6 +2,8 @@
 
 As imagens abaixo são originais do projeto, geradas com a ferramenta integrada ImageGen da OpenAI. Não há downloads de fotos, música ou modelos de terceiros na partida. As malhas, os materiais animados e o áudio foram construídos no projeto. As notificações de licença de Three.js, Lucide, Fraunces e Nunito Sans ficam em [public/licenses](../public/licenses/) e acompanham o build.
 
+As Fases 3 e 4 não adicionaram arquivos de imagem, fonte, áudio ou modelo externos. Chefes, pratos e telas novas reutilizam as malhas procedurais, os materiais e os ícones Lucide já licenciados; o áudio continua sintetizado por Web Audio.
+
 ## Abertura · [oceano.png](../src/ui/oceano.png)
 
 Edição de uma composição original da própria sessão. Prompt final usado com a imagem de referência do projeto.
