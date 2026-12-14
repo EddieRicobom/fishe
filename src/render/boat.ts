@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { emptyFight, rodFight } from '../core/rod-fight';
 import type { RodState } from '../core/types';
 import { boatMaterials, type BoatMaterials } from './boat-materials';
 import { flexBlank, Spray } from './rod-motion';
@@ -670,11 +671,14 @@ export class FishingLine {
   private lift = 0;
   private angle = 0.48;
   private airborne = false;
+  private surging = false;
+  private fight = emptyFight();
   private castFrom = vec();
+  framing = 0;
   splash = 0;
   reset() {
     this.phase = undefined;
-    this.tension = this.lift = 0;
+    this.tension = this.lift = this.framing = 0;
     this.spray.update(1, () => 0, true);
   }
 
@@ -775,33 +779,34 @@ export class FishingLine {
   ) {
     const bite = rod.phase === 'bite';
     const reel = rod.phase === 'reeling';
-    const out = rod.phase === 'waiting' || bite || reel;
+    const hooked = bite || reel;
+    const out = rod.phase === 'waiting' || hooked;
     const waiting = rod.phase === 'waiting',
       landed = rod.phase === 'landed';
+    const fight = rodFight(rod, this.fight);
     const changed = this.phase !== rod.phase;
     const first = this.phase === undefined;
     if (changed) {
       this.elapsed = first ? 2 : 0;
       this.phase = rod.phase;
       this.castFrom.copy(this.bob.position);
-      this.airborne = false;
+      this.airborne = this.surging = false;
     }
     const previous = this.elapsed;
     this.elapsed += dt;
     const ease = first ? 1 : 1 - Math.exp(-14 * dt);
+    const framing = Number(fight.giant && (hooked || landed));
+    this.framing = T.MathUtils.lerp(this.framing, framing, calm ? 1 : ease);
     const motion = calm ? 0 : 1;
-    const fight = rod.timer;
-    const struggle = 0.12 * Math.sin(fight * 3.6) + 0.08 * Math.cos(fight * 6.1);
-    const jerk =
-      motion *
-      (reel
-        ? Math.max(0, struggle) * 1.24 + 0.19 * Math.exp(-this.elapsed * 6)
-        : bite
-          ? 0.12 * Math.sin(t * 16)
-          : 0);
+    const strength = 0.45 + 0.55 * fight.power;
+    const beat = Math.sin(fight.beat);
+    const lateral = hooked ? motion * fight.side * strength : 0;
+    const jerk = hooked
+      ? motion * (fight.pull * 0.21 + fight.run * 0.18 + beat * 0.055) * strength
+      : 0;
     this.tension = T.MathUtils.lerp(
       this.tension,
-      reel ? rod.tension : bite ? 0.31 : landed ? 0.15 : 0,
+      reel ? rod.tension : bite ? 0.17 + 0.27 * fight.power : landed ? 0.15 : 0,
       ease,
     );
     const load = Math.max(0, Math.min(1, this.tension + jerk));
@@ -810,28 +815,34 @@ export class FishingLine {
     const targetAngle = reel
       ? 0.1 + this.tension * 0.36 + jerk * 0.32
       : out
-        ? -0.13 + 0.46 * (1 - cast) ** 3 - 0.19 * Math.sin(cast * pi)
+        ? -0.13 + 0.46 * (1 - cast) ** 3 - 0.19 * Math.sin(cast * pi) - jerk * 0.36
         : 0.48;
     this.angle = T.MathUtils.lerp(this.angle, targetAngle, ease);
     this.pole.rotation.z = boat.rotation.z + this.angle;
-    this.pole.rotation.y = reel ? motion * Math.sin(fight * 3) * 0.09 * this.tension : 0;
+    this.pole.rotation.y = -0.14 * lateral;
     if (reel && !calm) this.spool.rotation.z += dt * (pulling ? -13 : 3 * this.tension);
     this.bend(load, this.lineStart);
     this.pole.localToWorld(this.lineStart);
     this.root.worldToLocal(this.lineStart);
-    const leapPhase = (fight * 0.68 + 0.09 * Math.sin(3.6 * fight)) % 1;
-    const arc = Math.max(0, 1 - ((leapPhase - 0.32) / 0.23) ** 2);
-    this.lift = reel ? motion * arc * (0.49 + 0.51 * this.tension) : 0;
+    let arc = fight.jump;
+    if (!rod.speciesId) {
+      const leapPhase = (rod.timer * 0.68 + 0.09 * Math.sin(3.6 * rod.timer)) % 1;
+      arc = Math.max(0, 1 - ((leapPhase - 0.32) / 0.23) ** 2);
+    }
+    const breach = rod.speciesId === 'barracuda-ghost' ? 1.23 : 1;
+    const leapHeight = breach * (0.74 + 0.43 * fight.size + (fight.giant ? 0.42 : 0));
+    this.lift = hooked ? motion * arc * leapHeight * (bite ? 0.6 : 1) : 0;
     if (out) {
       const x =
         6.86 -
         (reel ? rod.progress * 2.65 : 0) +
-        motion * (reel ? 0.23 * Math.sin(5 * fight) : 0.06 * Math.cos(t));
-      const z = reel
-        ? -0.76 +
-          rod.progress * 1.63 +
-          motion * (0.59 * Math.sin(fight * 3.6) + 0.13 * Math.sin(11 * fight))
-        : -0.76 + 0.14 * Math.sin(t * 2) * motion;
+        (hooked
+          ? motion * strength * (0.68 * fight.run + 0.37 * fight.pull)
+          : 0.06 * Math.cos(t) * motion);
+      const z =
+        -0.76 +
+        (reel ? rod.progress * 1.63 : 0) +
+        (hooked ? lateral * 1.28 : 0.14 * Math.sin(t * 2) * motion);
       this.bobTarget.set(x, 0, z);
       if (cast < 1) {
         this.bobTarget.y = height(x, z) + 0.06;
@@ -846,26 +857,33 @@ export class FishingLine {
         const follow = changed ? 1 : 1 - Math.exp(-9 * dt);
         this.waterAnchor.lerp(this.bobTarget.set(p.x, water, p.z), follow);
         p.y =
-          water +
-          this.lift +
-          motion *
-            (bite ? 0.14 * Math.sin(20 * t) - 0.055 : reel ? 0.07 * Math.sin(21 * fight) : 0);
+          water + this.lift + (hooked ? motion * strength * (0.11 * beat - 0.14 * fight.run) : 0);
       }
-      if (
-        (waiting && previous < 0.62 && cast === 1) ||
-        (changed && (bite || reel)) ||
-        (this.airborne && !this.lift)
-      )
-        this.spray.burst(this.bob.position.x, this.bob.position.z, reel ? 1.18 : 0.68);
+      const surge = hooked && motion > 0 && fight.run > 0.71;
+      const impact = (this.airborne && this.lift === 0) || (surge && !this.surging && !this.lift);
+      if (!calm && ((waiting && previous < 0.62 && cast === 1) || (changed && hooked) || impact))
+        this.spray.burst(
+          this.bob.position.x,
+          this.bob.position.z,
+          hooked
+            ? 0.6 + strength * (impact ? 0.98 : 0.36) + (fight.giant && impact ? 0.29 : 0)
+            : 0.68,
+        );
       this.airborne = this.lift > 0;
+      this.surging = surge;
     } else {
       this.bobTarget.copy(this.lineStart).y -= landed ? 1.08 : 1.4;
       this.bob.position.lerp(this.bobTarget, landed && !first ? 1 - Math.exp(-6 * dt) : ease);
     }
     this.spray.update(dt, height, calm);
-    this.splash = out && cast === 1 ? (reel ? 2.6 + jerk * 3 : bite ? 2 : 1) : 0;
+    this.splash =
+      out && cast === 1
+        ? hooked
+          ? 1.4 + strength * (1.1 + motion * (1.2 * fight.run + 0.38 * Math.abs(beat)))
+          : 1
+        : 0;
     this.bob.rotation.z = out
-      ? motion * (Math.sin(t * 2.8) * 0.19 + (bite || reel ? Math.sin(t * 12) * 0.3 : 0))
+      ? motion * (hooked ? strength * (0.29 * beat + 0.62 * fight.pull) : Math.sin(t * 2.8) * 0.19)
       : 0;
     const danger = reel && rod.tension > rod.targetMax;
     this.thread.material.color.setHex(danger ? 0xff8148 : reel ? 0xfff5c9 : 0xeee9ce);
@@ -881,34 +899,39 @@ export class FishingLine {
         T.MathUtils.lerp(this.lineStart.x, this.lineEnd.x, k),
         y,
         T.MathUtils.lerp(this.lineStart.z, this.lineEnd.z, k) +
-          slack * 0.19 * Math.sin(k * pi) * Math.sin(t * 3),
+          slack * motion * 0.19 * Math.sin(k * pi) * Math.sin(t * 3),
       );
     }
     pos.needsUpdate = true;
   }
-  fish(model: T.Object3D, rod: RodState, calm: boolean, size: number) {
-    const landed = rod.phase === 'landed',
-      bite = rod.phase === 'bite';
-    const time = landed ? this.elapsed : rod.timer;
-    const energy = calm ? 0 : landed ? Math.exp(-time * 1.45) : 1;
-    const flick = Math.sin(time * 22 + Math.sin(9 * time)) * energy;
-    const pitch = landed
-      ? 1.34 + 0.25 * flick
-      : bite
-        ? 0.33 + 0.17 * flick
-        : 0.33 + 0.51 * this.lift + 0.31 * flick;
+  fish(model: T.Object3D, rod: RodState, calm: boolean) {
+    const id = rod.result?.speciesId ?? rod.speciesId;
+    const landed = rod.phase === 'landed';
+    const fight = this.fight;
+    const energy = calm ? 0 : landed ? Math.exp(-this.elapsed * 1.45) : 0.55 + 0.45 * fight.power;
+    const beat = landed ? fight.beat + this.elapsed * 14 : fight.beat;
+    const flick = Math.sin(beat) * energy;
+    const bank = id === 'eel' ? 1.28 : id === 'shark' ? 0.31 : 0.43;
+    const turn = id === 'barracuda-ghost' ? 0.32 : id === 'shark' ? 0.62 : 0.46;
+    const pitch = landed ? 1.34 + 0.23 * flick : 0.06 + 0.46 * this.lift + 0.22 * flick;
     model.rotation.set(
-      0.44 * flick,
-      landed ? 0.28 * energy * Math.cos(6 * time) : Math.PI + 0.48 * flick,
+      bank * flick,
+      landed && !fight.giant ? 0.3 * flick : pi + turn * energy * fight.side + 0.16 * flick,
       pitch,
       'YXZ',
     );
+    const length = Math.sqrt(Math.max(0, fight.length));
+    const size = fight.giant
+      ? Math.min(3.2, 0.95 + length * 0.115)
+      : Math.min(1.91, 0.59 + length * 0.083);
     model.scale.setScalar(size);
+    const nose =
+      id === 'barracuda-ghost' ? 0.56 : id === 'shark' ? 0.485 : id === 'eel' ? 0.455 : 0.43;
     model.position
-      .set(-0.42 * size, 0, 0)
+      .set(-nose * size, 0, 0)
       .applyQuaternion(model.quaternion)
       .add(this.bob.position);
-    model.position.y -= landed ? 0.12 : bite ? 0.15 : 0.015;
-    model.children.forEach((c) => (c.visible = true));
+    model.position.y += landed ? -0.12 : 0.065;
+    for (const child of model.children) child.visible = true;
   }
 }

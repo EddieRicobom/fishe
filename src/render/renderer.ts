@@ -523,20 +523,23 @@ export class World {
         m.scale.setScalar(1.42);
       });
     } else if (boat && exp) {
+      const rod = exp.rod;
+      this.line.update(t, rod, height, dt, this.boat, calm, pulling);
       cam.position.set(5.02 + portrait * 6.8, 2.72 + portrait * 3.35, 7.64 + portrait * 1.8);
-      this.tmpLook.set(3.4 - portrait * 0.28, 1.66 - portrait * 2.23, -0.42);
+      this.tmpLook.set(
+        3.4 - portrait * 0.28 + this.line.framing * 0.16,
+        1.66 - portrait * 2.23,
+        -0.42,
+      );
       // A tall screen needs enough horizontal space for the stern and the cast.
-      const framing = clamp(0.53 / cam.aspect, 1, 1.45);
+      const framing = clamp(0.53 / cam.aspect, 1, 1.45) * (1 + this.line.framing * 0.11);
       if (framing > 1) cam.position.sub(this.tmpLook).multiplyScalar(framing).add(this.tmpLook);
       cam.lookAt(this.tmpLook);
-      this.line.update(t, exp.rod, height, dt, this.boat, calm, pulling);
-      u.bob.value.copy(this.line.bob.position);
+      u.bob.value.copy(this.line.waterAnchor);
       u.splash.value = this.line.splash;
-      const id = exp.rod.result?.speciesId ?? exp.rod.speciesId;
-      if (id && ['bite', 'reeling', 'landed'].includes(exp.rod.phase)) {
-        const size = clamp(0.8 + (SPECIES[id]?.size[1] ?? 30) * 0.009, 0.91, 1.57);
-        this.line.fish(this.pool.get(id), exp.rod, calm, size);
-      }
+      const id = rod.result?.speciesId ?? rod.speciesId;
+      if (id && (rod.phase === 'bite' || rod.phase === 'reeling' || rod.phase === 'landed'))
+        this.line.fish(this.pool.get(id), rod, calm);
     } else {
       cam.position.set(3.95 + Math.sin(t * 0.12) * 0.36 * sway, 2.86, 10.45);
       cam.lookAt(-3.23 + portrait * 3.23, 2.09, -0.44);
